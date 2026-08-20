@@ -141,9 +141,20 @@ export class DatabaseClient {
   // --- Lookup Datasets ---
   static async getLookupDataset(
     datasetId = 'art-centres-national',
-    version = '2026.1.0',
+    version?: string,
   ): Promise<LookupDatasetResponse | undefined> {
-    return this.lookupDatasets.get(`${datasetId}:${version}`);
+    if (version) {
+      return this.lookupDatasets.get(`${datasetId}:${version}`);
+    }
+    for (const [, ds] of this.lookupDatasets.entries()) {
+      if (ds.datasetId === datasetId) {
+        return ds;
+      }
+    }
+    return (
+      this.lookupDatasets.get(`${DefaultLookupDataset.datasetId}:${DefaultLookupDataset.version}`) ||
+      DefaultLookupDataset
+    );
   }
 
   static async publishLookupDataset(data: LookupDatasetResponse): Promise<void> {

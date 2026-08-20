@@ -6,14 +6,14 @@ export class LookupService {
   private static cachedDataset: LookupDatasetResponse | null = null;
 
   /**
-   * Initialize lookup dataset in IndexedDB if not already present.
+   * Initialize lookup dataset in IndexedDB if not already present or outdated.
    */
   static async initialize(): Promise<void> {
     try {
       const recordKey = `${DefaultLookupDataset.datasetId}:${DefaultLookupDataset.version}`;
       const existing = await db.lookupDatasets.get(recordKey);
 
-      if (!existing) {
+      if (!existing || existing.data.version !== DefaultLookupDataset.version) {
         await db.lookupDatasets.put({
           id: recordKey,
           datasetId: DefaultLookupDataset.datasetId,
@@ -48,7 +48,7 @@ export class LookupService {
           .where('datasetId')
           .equals(datasetId)
           .first();
-        if (latest) {
+        if (latest && latest.data?.version === DefaultLookupDataset.version) {
           this.cachedDataset = latest.data;
           return latest.data;
         }
@@ -62,7 +62,7 @@ export class LookupService {
   }
 
   /**
-   * Get all States.
+   * Get all States and Union Territories.
    */
   static async getStates(): Promise<Array<{ id: string; name: string }>> {
     const dataset = await this.getDataset();
@@ -71,19 +71,112 @@ export class LookupService {
 
   /**
    * Get Districts filtered by selected State.
+   * Matches by state ID or state name.
    */
   static async getDistricts(stateId?: string): Promise<Array<{ id: string; name: string; stateId: string }>> {
     if (!stateId) return [];
     const dataset = await this.getDataset();
-    return dataset.districts.filter((d) => d.stateId === stateId);
+    const query = stateId.trim().toLowerCase();
+
+    // Match state by id or name
+    const matchedState = dataset.states.find(
+      (s) => s.id.toLowerCase() === query || s.name.toLowerCase() === query,
+    );
+    const targetStateId = matchedState ? matchedState.id : stateId;
+
+    if (targetStateId === 'state_other') {
+      return [
+        {
+          id: 'dist_other',
+          name: 'Other District (Please specify)',
+          stateId: 'state_other',
+        },
+      ];
+    }
+
+    let dists = dataset.districts.filter(
+      (d) => d.stateId.toLowerCase() === targetStateId.toLowerCase(),
+    );
+
+    // Fallback: if no districts matched direct stateId, match case-insensitively
+    if (dists.length === 0) {
+      dists = dataset.districts.filter(
+        (d) =>
+          d.stateId.toLowerCase().includes(query) ||
+          (matchedState && d.stateId.toLowerCase() === matchedState.id.toLowerCase()),
+      );
+    }
+
+    // Always ensure an "Other District" option exists
+    const hasOther = dists.some((d) => d.id.includes('other'));
+    if (!hasOther) {
+      const stateName = matchedState ? matchedState.name : 'State';
+      dists = [
+        ...dists,
+        {
+          id: `dist_other_${targetStateId}`,
+          name: `Other District in ${stateName} (Please specify)`,
+          stateId: targetStateId,
+        },
+      ];
+    }
+
+    return dists;
   }
 
   /**
    * Get ART Centres filtered by selected District.
+   * Matches by district ID or district name.
    */
   static async getArtCentres(districtId?: string): Promise<ArtCentreLookupItem[]> {
     if (!districtId) return [];
     const dataset = await this.getDataset();
-    return dataset.artCentres.filter((c) => c.districtId === districtId && c.active !== false);
+    const query = districtId.trim().toLowerCase();
+
+    // Match district by id or name
+    const matchedDistrict = dataset.districts.find(
+      (d) => d.id.toLowerCase() === query || d.name.toLowerCase() === query,
+    );
+    const targetDistrictId = matchedDistrict ? matchedDistrict.id : districtId;
+
+    if (targetDistrictId === 'dist_other' || targetDistrictId.startsWith('dist_other_')) {
+      return [
+        {
+          id: 'artc_other',
+          name: 'Other ART Centre (Please specify)',
+          stateId: matchedDistrict?.stateId || '',
+          stateName: '',
+          districtId: targetDistrictId,
+          districtName: matchedDistrict?.name || 'Other District',
+          facilityType: 'Other',
+          active: true,
+        },
+      ];
+    }
+
+    let centres = dataset.artCentres.filter(
+      (c) => c.districtId.toLowerCase() === targetDistrictId.toLowerCase() && c.active !== false,
+    );
+
+    // Always ensure an "Other ART Centre" option exists
+    const hasOther = centres.some((c) => c.id.includes('other'));
+    if (!hasOther) {
+      const distName = matchedDistrict ? matchedDistrict.name : 'District';
+      centres = [
+        ...centres,
+        {
+          id: `artc_other_${targetDistrictId}`,
+          name: `Other ART Centre in ${distName} (Please specify)`,
+          stateId: matchedDistrict?.stateId || '',
+          stateName: '',
+          districtId: targetDistrictId,
+          districtName: distName,
+          facilityType: 'Other / Private / NGO',
+          active: true,
+        },
+      ];
+    }
+
+    return centres;
   }
 }

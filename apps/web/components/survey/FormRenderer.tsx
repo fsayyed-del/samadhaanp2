@@ -520,7 +520,7 @@ export function FormRenderer({
                 dynamicOptions = states.map((s) => ({ id: s.id, label: s.name }));
               } else if (q.lookupSource === 'districts') {
                 dynamicOptions = districts.map((d) => ({ id: d.id, label: d.name }));
-              } else if (q.lookupSource === 'art-centres') {
+              } else if (q.lookupSource === 'art-centres' || q.lookupSource === 'art_centres') {
                 dynamicOptions = artCentres.map((c) => ({
                   id: c.id,
                   label: c.name,
@@ -583,16 +583,22 @@ export function FormRenderer({
                       value={stringVal}
                       onChange={(val) => handleAnswerChange(q.id, val)}
                       placeholder={
-                        q.id === 'q2_district' && !selectedState
-                          ? 'Select a State in Q1 first...'
-                          : q.id === 'q3_art_centre' && !selectedDistrict
-                            ? 'Select a District in Q2 first...'
-                            : `Select ${q.label}...`
+                        q.id === 'q1_state'
+                          ? 'Select or search State / UT...'
+                          : q.id === 'q2_district' && !selectedState
+                            ? 'Select a State in Q1 first...'
+                            : q.id === 'q2_district'
+                              ? 'Select or search District...'
+                              : q.id === 'q3_art_centre' && !selectedDistrict
+                                ? 'Select a District in Q2 first...'
+                                : 'Select or search Name of ART Centre...'
                       }
                       disabled={
                         (q.id === 'q2_district' && !selectedState) ||
                         (q.id === 'q3_art_centre' && !selectedDistrict)
                       }
+                      otherSpecifyValue={draft.otherSpecifyValues?.[q.id]}
+                      onOtherSpecifyChange={(txt) => handleOtherSpecifyChange(q.id, txt)}
                       error={err}
                     />
                   )}
