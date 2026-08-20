@@ -19,6 +19,7 @@ export interface SelectProps {
   disabled?: boolean;
   searchable?: boolean;
   allowCustomInput?: boolean;
+  notFoundMessage?: string;
   className?: string;
 }
 
@@ -28,12 +29,13 @@ export function Select({
   onChange,
   label,
   description,
-  placeholder = 'Type to search or select an option...',
+  placeholder = 'Select from list or type to search...',
   error,
   required,
   disabled,
   searchable = true,
-  allowCustomInput = true,
+  allowCustomInput = false,
+  notFoundMessage = 'Facility not found — contact your administrator',
   className,
 }: SelectProps) {
   const selectId = React.useId();
@@ -49,16 +51,16 @@ export function Select({
     const matched = options.find((opt) => opt.id === value);
     if (matched) {
       setInputValue(matched.name);
-    } else if (value) {
+    } else if (value && allowCustomInput) {
       setInputValue(value);
-    } else {
+    } else if (!value) {
       setInputValue('');
     }
-  }, [value, options]);
+  }, [value, options, allowCustomInput]);
 
   const filteredOptions = React.useMemo(() => {
     if (!inputValue.trim()) return options;
-    const term = inputValue.toLowerCase();
+    const term = inputValue.toLowerCase().trim();
     return options.filter(
       (opt) =>
         opt.name.toLowerCase().includes(term) ||
@@ -67,16 +69,38 @@ export function Select({
     );
   }, [options, inputValue]);
 
-  // Click outside listener
+  // Click outside listener: Revert unselected arbitrary text if !allowCustomInput
   React.useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsOpen(false);
+        if (!allowCustomInput) {
+          // If typed text matches an option exactly, pick it
+          const trimmed = inputValue.trim().toLowerCase();
+          const exactMatch = options.find(
+            (o) => o.name.toLowerCase() === trimmed || o.id.toLowerCase() === trimmed,
+          );
+          if (exactMatch) {
+            setInputValue(exactMatch.name);
+            onChange(exactMatch.id);
+          } else {
+            // Revert back to the selected option name or clear
+            const matched = options.find((opt) => opt.id === value);
+            if (matched) {
+              setInputValue(matched.name);
+            } else {
+              setInputValue('');
+              if (value) {
+                onChange('');
+              }
+            }
+          }
+        }
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [allowCustomInput, inputValue, options, value, onChange]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const text = e.target.value;
@@ -84,11 +108,23 @@ export function Select({
     setIsOpen(true);
 
     if (allowCustomInput) {
-      // If matches exact option id or name, pick option.id, otherwise set text
       const matched = options.find(
         (o) => o.name.toLowerCase() === text.toLowerCase() || o.id === text,
       );
       onChange(matched ? matched.id : text);
+    } else {
+      // If user clears the input completely, clear the selected value
+      if (!text.trim()) {
+        onChange('');
+      } else {
+        // If matches exact option name, auto-select it
+        const exactMatch = options.find(
+          (o) => o.name.toLowerCase() === text.toLowerCase().trim(),
+        );
+        if (exactMatch) {
+          onChange(exactMatch.id);
+        }
+      }
     }
   };
 
@@ -145,7 +181,7 @@ export function Select({
             aria-label="Toggle options list"
           >
             <svg
-              className={cn('w-4 h-4 transition-transform', isOpen && 'rotate-180')}
+              className={cn('w-4 h-4 transition-transform text-[hsl(215,12%,45%)]', isOpen && 'rotate-180')}
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -156,14 +192,21 @@ export function Select({
         </div>
 
         {isOpen && !disabled && (
-          <div className="absolute z-50 mt-1 w-full rounded-md border border-[hsl(215,18%,80%)] bg-white shadow-lg overflow-hidden animate-in fade-in-50 duration-100 max-h-60 overflow-y-auto p-1" role="listbox">
+          <div
+            className="absolute z-50 mt-1 w-full rounded-md border border-[hsl(215,18%,80%)] bg-white shadow-lg overflow-hidden animate-in fade-in-50 duration-100 max-h-60 overflow-y-auto p-1"
+            role="listbox"
+          >
             {filteredOptions.length === 0 ? (
-              <div className="px-3 py-2.5 text-xs text-[hsl(215,12%,50%)] italic text-center">
-                {inputValue ? `Use entered: "${inputValue}"` : 'No options available'}
+              <div className="px-3 py-3 text-xs text-[hsl(0,72%,45%)] font-medium text-center bg-[hsl(0,100%,98%)] rounded m-1 border border-[hsl(0,80%,90%)]">
+                {allowCustomInput
+                  ? inputValue
+                    ? `Use entered: "${inputValue}"`
+                    : 'No options available'
+                  : notFoundMessage}
               </div>
             ) : (
               filteredOptions.map((opt) => {
-                const isSelected = opt.id === value || opt.name === inputValue;
+                const isSelected = opt.id === value;
                 return (
                   <div
                     key={opt.id}
@@ -179,7 +222,12 @@ export function Select({
                   >
                     <span className="truncate">{opt.name}</span>
                     {opt.code && (
-                      <span className={cn('text-xs ml-2 shrink-0 opacity-75', isSelected ? 'text-white' : 'text-[hsl(215,12%,50%)]')}>
+                      <span
+                        className={cn(
+                          'text-xs ml-2 shrink-0 opacity-80',
+                          isSelected ? 'text-white' : 'text-[hsl(215,12%,50%)]',
+                        )}
+                      >
                         ({opt.code})
                       </span>
                     )}

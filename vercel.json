@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "buildCommand": "bun run --filter @aff/web build",
+  "buildCommand": "turbo build --filter=@aff/web",
   "outputDirectory": "apps/web/.next"
 }
