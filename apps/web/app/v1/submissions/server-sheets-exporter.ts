@@ -20,7 +20,7 @@ export class ServerSheetsExporter {
   private static getWebAppUrl(): string {
     return (
       process.env.APPS_SCRIPT_WEBAPP_URL ||
-      'https://script.google.com/macros/s/AKfycbwFwtuN1Ndy-IMAvrSOoGULX_rX05vgS3dvo4DbZ_5jfmm83UHsyQ7fr6sY_LdBfLxX/exec'
+      'https://script.google.com/macros/s/AKfycbxFTLn-2EXikqTNvOCvGNZ2mvuqnbaZM3THEVB7rjcpWCnHKQG4zustNUNoxe2bgzEl/exec'
     );
   }
 

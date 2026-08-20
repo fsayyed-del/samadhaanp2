@@ -114,7 +114,6 @@ export class DatabaseClient {
       if (this.simulateWriteFailure) {
         throw new Error('Database pool connectivity check failed (SIMULATED_FAILURE)');
       }
-      const formCount = this.formVersions.size;
       return { ok: true, latencyMs: Date.now() - start };
     } catch (err: any) {
       return { ok: false, latencyMs: Date.now() - start, error: err.message };

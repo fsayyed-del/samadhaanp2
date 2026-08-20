@@ -97,3 +97,62 @@
     opacity: 0;
   }
 }
+
+/* Pulsating Wave Ripple Effect for Start New Survey */
+.waves-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.waves-block {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.waves {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: hsla(168, 76%, 36%, 0.35);
+  opacity: 0;
+  animation: waves 2.8s ease-out infinite;
+}
+
+.wave-1 {
+  animation-delay: 0s;
+}
+
+.wave-2 {
+  animation-delay: 0.9s;
+}
+
+.wave-3 {
+  animation-delay: 1.8s;
+}
+
+@keyframes waves {
+  0% {
+    transform: translate(-50%, -50%) scale(0.85);
+    opacity: 0.8;
+  }
+  50% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.35, 1.7);
+    opacity: 0;
+  }
+}
+

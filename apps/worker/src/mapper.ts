@@ -1,4 +1,5 @@
 import type { CreateSubmissionRequest } from '@aff/contracts';
+import { mapSubmissionToManifestRow } from '@aff/form-schema';
 
 export interface FlatSubmissionRow {
   submissionId: string;
@@ -52,6 +53,16 @@ export interface LongAnswerRow {
 }
 
 export class SubmissionReportingMapper {
+  /**
+   * Map canonical submission into canonical 50-column array matching the shared manifest.
+   */
+  static mapToManifestRow(
+    sub: CreateSubmissionRequest,
+    answerLabels?: Record<string, any>,
+  ): string[] {
+    return mapSubmissionToManifestRow(sub, answerLabels);
+  }
+
   /**
    * Map canonical submission into a flat single-row reporting record.
    */
@@ -121,33 +132,34 @@ export class SubmissionReportingMapper {
   }
 
   /**
-   * Map canonical submission into normalized long answer rows for Power BI & SQL reporting.
+   * Normalize submission into long-format rows (1 row per question / matrix row).
    */
   static mapToLongRows(sub: CreateSubmissionRequest): LongAnswerRow[] {
     const rows: LongAnswerRow[] = [];
     const answers = sub.answers as Record<string, any>;
     const others = sub.otherSpecifyValues || {};
 
-    for (const [qId, val] of Object.entries(answers)) {
-      if (val === undefined || val === null || val === '') continue;
+    for (const [qId, ans] of Object.entries(answers)) {
+      if (ans === undefined || ans === null) continue;
 
-      if (Array.isArray(val)) {
-        for (const item of val) {
+      if (qId === 'q10_impact_matrix' || qId === 'q13_confidence_matrix') {
+        const matrixObj = ans as Record<string, string>;
+        for (const [rowCode, val] of Object.entries(matrixObj)) {
           rows.push({
             submissionId: sub.submissionId,
             questionId: qId,
-            answerCode: item,
-            otherSpecifyText: others[qId],
+            matrixRowCode: rowCode,
+            answerCode: String(val),
             submittedAt: sub.clientSubmittedAt,
           });
         }
-      } else if (typeof val === 'object') {
-        for (const [rowKey, colVal] of Object.entries(val)) {
+      } else if (Array.isArray(ans)) {
+        for (const item of ans) {
           rows.push({
             submissionId: sub.submissionId,
             questionId: qId,
-            matrixRowCode: rowKey,
-            answerCode: String(colVal),
+            answerCode: String(item),
+            otherSpecifyText: item === 'other' ? others[qId] : undefined,
             submittedAt: sub.clientSubmittedAt,
           });
         }
@@ -155,8 +167,8 @@ export class SubmissionReportingMapper {
         rows.push({
           submissionId: sub.submissionId,
           questionId: qId,
-          answerCode: String(val),
-          otherSpecifyText: others[qId],
+          answerCode: String(ans),
+          otherSpecifyText: ans === 'other' ? others[qId] : undefined,
           submittedAt: sub.clientSubmittedAt,
         });
       }

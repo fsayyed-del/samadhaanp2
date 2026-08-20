@@ -6,20 +6,22 @@
  * Theme: Premium Clinical Field Register
  * - Row 1: Warm Sand/Tan Banner (#F6E3B8) with dark bold title
  * - Row 2:
- *   - Column A (Submission ID): Solid horizontal header (0°), centered, fully shaded (#E2E8F0)
- *   - Columns B to AQ: 45-degree Angled Headers with Pastel Section Color Bands
- *     - Metadata: Light Slate (#E2E8F0)
- *     - Section 1 (Facility Profile): Soft Sky Blue (#DCEBFA)
- *     - Section 2 (Mental Health Needs): Soft Vanilla Yellow (#FEF3C7)
- *     - Section 3 (Integration & Services): Soft Mint Green (#D1FAE5)
- *     - Section 4 (Recommendations): Soft Peach (#FFEDD5)
- *     - Audit & Revisions: Soft Lavender (#EDE9FE)
+ *   - Column 1 (Submission ID): Solid horizontal header (0°), centered, fully shaded (#E2E8F0)
+ *   - Columns 2 to 50: 45-degree Angled Headers with Pastel Section Color Bands
+ *     - Metadata (1-8): Light Slate (#E2E8F0)
+ *     - Section 1 Facility Profile (9-17): Soft Sky Blue (#DCEBFA)
+ *     - Section 2 Mental Health Needs (18-31): Soft Vanilla Yellow (#FEF3C7)
+ *     - Section 3 Integration & Services (32-44): Soft Mint Green (#D1FAE5)
+ *     - Section 4 Recommendations (45-47): Soft Peach (#FFEDD5)
+ *     - Audit & Revisions (48-50): Soft Lavender (#EDE9FE)
  * - Data Rows (Rows 3+): Alternating Warm White (#FFFFFF) and Soft Cream (#FAF7F2) with thin gridlines
- * - In-Place Edits: Existing submissions are updated on their exact row, new submissions are appended.
+ * - Dedicated Tab: ARTC_Submissions_v2
+ * - Canonical Column Count: Exactly 50 Columns.
  */
 
 const SPREADSHEET_ID = '1SRf2kRKmQoQbE0MiTdV-p1JMevxCg15of5_2_3mdas4';
-const SCRIPT_VERSION = '2026.2.0';
+const SCRIPT_VERSION = '2026.3.0';
+const CANONICAL_SUBMISSIONS_TAB = 'ARTC_Submissions_v2';
 
 // Theme Color Tokens
 const BANNER_BG = '#F6E3B8';        // Warm Sand/Tan Header Banner
@@ -30,12 +32,79 @@ const ZEBRA_EVEN = '#FAF7F2';       // Soft Cream Row Shading
 const ZEBRA_ODD = '#FFFFFF';
 
 // Pastel Section Color Tokens for Angled Headers
-const COLOR_METADATA = '#E2E8F0';    // Light Slate
-const COLOR_SECTION_1 = '#DCEBFA';   // Soft Sky Blue
-const COLOR_SECTION_2 = '#FEF3C7';   // Soft Vanilla Yellow
-const COLOR_SECTION_3 = '#D1FAE5';   // Soft Mint Green
-const COLOR_SECTION_4 = '#FFEDD5';   // Soft Peach
-const COLOR_AUDIT = '#EDE9FE';       // Soft Lavender
+const COLOR_METADATA = '#E2E8F0';        // Light Slate (1-8)
+const COLOR_FACILITY = '#DCEBFA';        // Soft Sky Blue (9-17)
+const COLOR_NEEDS = '#FEF3C7';           // Soft Vanilla Yellow (18-31)
+const COLOR_INTEGRATION = '#D1FAE5';     // Soft Mint Green (32-44)
+const COLOR_RECOMMENDATIONS = '#FFEDD5'; // Soft Peach (45-47)
+const COLOR_AUDIT = '#EDE9FE';           // Soft Lavender (48-50)
+
+/**
+ * Authoritative Canonical 50-Column Export Manifest
+ */
+const CANONICAL_EXPORT_MANIFEST = [
+  // 1-8: Metadata
+  { index: 1, key: 'submission_id', header: 'Submission ID', bg: COLOR_METADATA, width: 160 },
+  { index: 2, key: 'revision_number', header: 'Revision Number', bg: COLOR_METADATA, width: 90 },
+  { index: 3, key: 'server_status', header: 'Server Status', bg: COLOR_METADATA, width: 100 },
+  { index: 4, key: 'sheets_export_status', header: 'Sheets Export Status', bg: COLOR_METADATA, width: 110 },
+  { index: 5, key: 'form_id', header: 'Form ID', bg: COLOR_METADATA, width: 120 },
+  { index: 6, key: 'form_version', header: 'Form Version', bg: COLOR_METADATA, width: 90 },
+  { index: 7, key: 'submitted_at', header: 'Submitted At', bg: COLOR_METADATA, width: 130 },
+  { index: 8, key: 'updated_at', header: 'Updated At', bg: COLOR_METADATA, width: 130 },
+
+  // 9-17: Section 1 Facility Profile
+  { index: 9, key: 'state_code', header: 'State Code', bg: COLOR_FACILITY, width: 100 },
+  { index: 10, key: 'state_label', header: 'State', bg: COLOR_FACILITY, width: 140 },
+  { index: 11, key: 'district_code', header: 'District Code', bg: COLOR_FACILITY, width: 120 },
+  { index: 12, key: 'district_label', header: 'District', bg: COLOR_FACILITY, width: 140 },
+  { index: 13, key: 'art_centre_code', header: 'ART Centre Code', bg: COLOR_FACILITY, width: 130 },
+  { index: 14, key: 'art_centre_label', header: 'ART Centre', bg: COLOR_FACILITY, width: 230 },
+  { index: 15, key: 'role_code', header: 'Role Code', bg: COLOR_FACILITY, width: 100 },
+  { index: 16, key: 'role_label', header: 'Current Role', bg: COLOR_FACILITY, width: 150 },
+  { index: 17, key: 'q4_role_other', header: 'Other Role Specification', bg: COLOR_FACILITY, width: 140 },
+
+  // 18-31: Section 2 Mental Health Needs
+  { index: 18, key: 'q5_prevalence', header: 'Q5 Prevalence', bg: COLOR_NEEDS, width: 150 },
+  { index: 19, key: 'q6_conditions', header: 'Q6 Conditions', bg: COLOR_NEEDS, width: 220 },
+  { index: 20, key: 'q6_conditions_other', header: 'Q6 Other Specification', bg: COLOR_NEEDS, width: 140 },
+  { index: 21, key: 'q7_specialised_support', header: 'Q7 Specialised Support', bg: COLOR_NEEDS, width: 200 },
+  { index: 22, key: 'q8_vulnerable_groups', header: 'Q8 Vulnerable Groups', bg: COLOR_NEEDS, width: 200 },
+  { index: 23, key: 'q8_vulnerable_groups_other', header: 'Q8 Other Specification', bg: COLOR_NEEDS, width: 140 },
+  { index: 24, key: 'q9_care_journey_points', header: 'Q9 Care Journey Points', bg: COLOR_NEEDS, width: 200 },
+  { index: 25, key: 'q9_care_journey_points_other', header: 'Q9 Other Specification', bg: COLOR_NEEDS, width: 140 },
+  { index: 26, key: 'q10_art_adherence', header: 'Q10 ART Adherence', bg: COLOR_NEEDS, width: 130 },
+  { index: 27, key: 'q10_retention_in_care', header: 'Q10 Retention in HIV Care', bg: COLOR_NEEDS, width: 130 },
+  { index: 28, key: 'q10_timely_art_initiation', header: 'Q10 Timely ART Initiation', bg: COLOR_NEEDS, width: 130 },
+  { index: 29, key: 'q10_appointment_attendance', header: 'Q10 Appointment Attendance', bg: COLOR_NEEDS, width: 130 },
+  { index: 30, key: 'q10_viral_suppression', header: 'Q10 Viral Suppression and Treatment Outcomes', bg: COLOR_NEEDS, width: 140 },
+  { index: 31, key: 'q10_overall_qol', header: 'Q10 Overall Quality of Life', bg: COLOR_NEEDS, width: 140 },
+
+  // 32-44: Section 3 Integration & Services
+  { index: 32, key: 'q11_identification_approaches', header: 'Q11 Identification Approaches', bg: COLOR_INTEGRATION, width: 200 },
+  { index: 33, key: 'q11_identification_approaches_other', header: 'Q11 Other Specification', bg: COLOR_INTEGRATION, width: 140 },
+  { index: 34, key: 'q12_screening_tools', header: 'Q12 Screening Tools', bg: COLOR_INTEGRATION, width: 170 },
+  { index: 35, key: 'q12_screening_tools_other', header: 'Q12 Other Tool Specification', bg: COLOR_INTEGRATION, width: 130 },
+  { index: 36, key: 'q13_recognising_common_conditions', header: 'Q13 Recognising Common Conditions', bg: COLOR_INTEGRATION, width: 140 },
+  { index: 37, key: 'q13_identifying_suicide_risk', header: 'Q13 Identifying Suicide/Self-Harm or Urgent Risk', bg: COLOR_INTEGRATION, width: 140 },
+  { index: 38, key: 'q13_triaging_specialist_assessment', header: 'Q13 Triaging for Specialist Assessment', bg: COLOR_INTEGRATION, width: 140 },
+  { index: 39, key: 'q14_service_adequacy', header: 'Q14 Service Adequacy', bg: COLOR_INTEGRATION, width: 140 },
+  { index: 40, key: 'q15_referral_pathway', header: 'Q15 Referral Pathway', bg: COLOR_INTEGRATION, width: 170 },
+  { index: 41, key: 'q16_referral_feedback', header: 'Q16 Referral Feedback', bg: COLOR_INTEGRATION, width: 140 },
+  { index: 42, key: 'q17_referral_destinations', header: 'Q17 Referral Destinations', bg: COLOR_INTEGRATION, width: 200 },
+  { index: 43, key: 'q17_referral_destinations_other', header: 'Q17 Other Specification', bg: COLOR_INTEGRATION, width: 140 },
+  { index: 44, key: 'q18_primary_referral_destination', header: 'Q18 Primary Referral Destination', bg: COLOR_INTEGRATION, width: 180 },
+
+  // 45-47: Section 4 Recommendations
+  { index: 45, key: 'q19_recommendation_1', header: 'Q19 Recommendation 1', bg: COLOR_RECOMMENDATIONS, width: 220 },
+  { index: 46, key: 'q19_recommendation_2', header: 'Q19 Recommendation 2', bg: COLOR_RECOMMENDATIONS, width: 220 },
+  { index: 47, key: 'q19_recommendation_3', header: 'Q19 Recommendation 3', bg: COLOR_RECOMMENDATIONS, width: 220 },
+
+  // 48-50: Audit & Revisions
+  { index: 48, key: 'edit_reason', header: 'Edit Reason', bg: COLOR_AUDIT, width: 180 },
+  { index: 49, key: 'last_exported_at', header: 'Last Exported At', bg: COLOR_AUDIT, width: 140 },
+  { index: 50, key: 'export_job_id', header: 'Export Job ID', bg: COLOR_AUDIT, width: 140 },
+];
 
 /**
  * Handle GET requests for health check, live verification, and staging validation.
@@ -44,22 +113,15 @@ function doGet(e) {
   try {
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const action = e && e.parameter && e.parameter.action ? e.parameter.action : 'health';
-    const targetSubId = (e && e.parameter && e.parameter.submissionId) || 'e7d56e43-1234-4567-89ab-cdef01234567';
-
-    if (action === 'live_staging_test') {
-      initializeReportingWorkbook();
-      executeLiveStagingFlow(targetSubId);
-      const report = generateLiveVerificationReport(ss, targetSubId);
-      return createJsonResponse(report);
-    }
+    const targetSubId = (e && e.parameter && e.parameter.submissionId) || 'ed756e43-ca4b-426c-8619-b32831d9c513';
 
     if (action === 'init') {
       initializeReportingWorkbook();
-      return createJsonResponse({ ok: true, message: 'Workbook initialized successfully.' });
+      return createJsonResponse({ ok: true, message: 'Workbook initialized successfully with ARTC_Submissions_v2.' });
     }
 
     if (action === 'diagnostic' || action === 'reconcile') {
-      const subSheet = ss.getSheetByName('ARTC_Submissions');
+      const subSheet = ss.getSheetByName(CANONICAL_SUBMISSIONS_TAB) || ss.getSheetByName('ARTC_Submissions');
       const records = [];
       if (subSheet) {
         const data = subSheet.getDataRange().getValues();
@@ -69,17 +131,18 @@ function doGet(e) {
               row: r + 1,
               submissionId: String(data[r][0]),
               revisionNumber: Number(data[r][1]) || 1,
-              syncStatus: String(data[r][3]),
-              submittedAt: String(data[r][4]),
-              exportedAt: String(data[r][5]),
-              stateCode: String(data[r][6]),
-              state: String(data[r][7]),
-              districtCode: String(data[r][8]),
-              district: String(data[r][9]),
-              artCentreCode: String(data[r][10]),
-              artCentre: String(data[r][11]),
-              roleCode: String(data[r][12]),
-              role: String(data[r][13]),
+              serverStatus: String(data[r][2]),
+              sheetsStatus: String(data[r][3]),
+              submittedAt: String(data[r][6]),
+              updatedAt: String(data[r][7]),
+              stateCode: String(data[r][8]),
+              state: String(data[r][9]),
+              districtCode: String(data[r][10]),
+              district: String(data[r][11]),
+              artCentreCode: String(data[r][12]),
+              artCentre: String(data[r][13]),
+              roleCode: String(data[r][14]),
+              role: String(data[r][15]),
               isTestData: String(data[r][0]).startsWith('e7d56e43-1234')
             });
           }
@@ -90,15 +153,11 @@ function doGet(e) {
         ok: true,
         version: SCRIPT_VERSION,
         spreadsheetId: SPREADSHEET_ID,
+        canonicalTab: CANONICAL_SUBMISSIONS_TAB,
         totalRecords: records.length,
         records: records,
         timestamp: new Date().toISOString()
       });
-    }
-
-    if (action === 'verify') {
-      const report = generateLiveVerificationReport(ss, targetSubId);
-      return createJsonResponse(report);
     }
 
     const indexSheet = ss.getSheetByName('Submission_Index');
@@ -109,6 +168,7 @@ function doGet(e) {
       version: SCRIPT_VERSION,
       spreadsheetId: SPREADSHEET_ID,
       spreadsheetName: ss.getName(),
+      canonicalTab: CANONICAL_SUBMISSIONS_TAB,
       totalSubmissions: totalSubmissions,
       timestamp: new Date().toISOString(),
       status: 'online',
@@ -119,9 +179,7 @@ function doGet(e) {
       version: SCRIPT_VERSION,
       spreadsheetId: SPREADSHEET_ID,
       error: err.toString(),
-      timestamp: new Date().toISOString(),
-      status: 'error',
-    });
+    }, 500);
   }
 }
 
@@ -187,7 +245,7 @@ function doPost(e) {
     }
 
     // 2. Validate Essential Payload Fields
-    const submissionId = payload.submissionId;
+    const submissionId = payload.submissionId ? String(payload.submissionId).trim() : '';
     if (!submissionId) {
       return createJsonResponse(
         {
@@ -200,31 +258,38 @@ function doPost(e) {
     }
 
     const revisionNumber = Number(payload.revisionNumber) || 1;
-    const submittedAt = payload.submittedAt || new Date().toISOString();
-    const requestId = payload.requestId || ('req_' + Utilities.getUuid().slice(0, 8));
+    const submittedAt = payload.submittedAt || payload.clientSubmittedAt || new Date().toISOString();
+    const requestId = payload.requestId || payload.exportJobId || ('req_' + Utilities.getUuid().slice(0, 8));
 
-    // Ensure all 7 tabs are initialized with the warm pastel register theme
+    // Ensure all workbook tabs are initialized
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     ensureWorkbookInitialized(ss);
 
-    const submissionsSheet = getOrCreateSheet(ss, 'ARTC_Submissions');
+    const submissionsSheet = getOrCreateSheet(ss, CANONICAL_SUBMISSIONS_TAB);
     const answersLongSheet = getOrCreateSheet(ss, 'ARTC_Answers_Long');
     const indexSheet = getOrCreateSheet(ss, 'Submission_Index', ['submission_id', 'revision_number', 'sheet_row', 'last_synced_at', 'export_hash']);
     const auditSheet = getOrCreateSheet(ss, 'Sync_Audit');
     const dashboardSheet = getOrCreateSheet(ss, 'Dashboard_Source');
 
-    // 3. Format Wide Reporting Row
+    // 3. Format 50-Column Row via Canonical Manifest
     const flatRowValues = formatSubmissionsRow(payload);
+
+    // MANDATORY ASSERTION: Row values length must match manifest length
+    if (flatRowValues.length !== CANONICAL_EXPORT_MANIFEST.length) {
+      throw new Error('Manifest Alignment Error: Row values (' + flatRowValues.length + ') does not match canonical manifest (' + CANONICAL_EXPORT_MANIFEST.length + ')');
+    }
 
     // 4. Check Submission_Index for Existing Entry
     const indexData = indexSheet.getDataRange().getValues();
     let existingRowIndex = -1;
     let existingRevision = 0;
+    let indexEntryRow = -1;
 
     for (let r = 1; r < indexData.length; r++) {
-      if (String(indexData[r][0]) === String(submissionId)) {
+      if (String(indexData[r][0]).trim() === submissionId) {
         existingRevision = Number(indexData[r][1]) || 1;
         existingRowIndex = Number(indexData[r][2]);
+        indexEntryRow = r + 1; // 1-indexed sheet row
         break;
       }
     }
@@ -232,41 +297,37 @@ function doPost(e) {
     let action = 'created';
     let targetRow = existingRowIndex;
 
-    if (existingRowIndex > 0) {
-      // IN-PLACE UPDATE FOR REVISIONS (Revision >= 2 or idempotent retry)
-      // Updates the EXACT existing row accurately without appending a duplicate row
+    if (existingRowIndex > 0 && existingRowIndex >= 3) {
+      // IN-PLACE UPDATE FOR REVISIONS OR IDEMPOTENT REPLAY
       action = revisionNumber > existingRevision ? 'updated' : 'idempotent_refresh';
+      targetRow = existingRowIndex;
+
       const range = submissionsSheet.getRange(targetRow, 1, 1, flatRowValues.length);
       range.setValues([flatRowValues]);
       styleDataRow(range, targetRow);
 
       // Update Index Entry
-      for (let r = 1; r < indexData.length; r++) {
-        if (String(indexData[r][0]) === String(submissionId)) {
-          indexSheet.getRange(r + 1, 2, 1, 3).setValues([
-            [revisionNumber, targetRow, new Date().toISOString()]
-          ]);
-          break;
-        }
+      if (indexEntryRow > 0) {
+        indexSheet.getRange(indexEntryRow, 2, 1, 4).setValues([
+          [
+            revisionNumber,
+            targetRow,
+            new Date().toISOString(),
+            Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, submissionId + revisionNumber))
+          ]
+        ]);
       }
 
       // Replace rows in ARTC_Answers_Long
       replaceLongAnswers(answersLongSheet, submissionId, payload);
     } else {
-      // NEW SUBMISSION INSERTION (Revision 1)
-      // Appends a new row to ARTC_Submissions
+      // NEW SUBMISSION INSERTION (Appends 1 new row)
       action = 'created';
-      
-      // Determine next insertion row in ARTC_Submissions (first empty row from Row 3 onwards)
-      const subData = submissionsSheet.getDataRange().getValues();
-      let nextRow = 3;
-      for (let r = 2; r < subData.length; r++) {
-        if (subData[r][0] && String(subData[r][0]).trim() !== '') {
-          nextRow = r + 2; // next row (1-indexed)
-        }
-      }
 
-      targetRow = nextRow;
+      // Find actual next empty data row (after Row 2)
+      const lastRow = submissionsSheet.getLastRow();
+      targetRow = Math.max(3, lastRow + 1);
+
       const range = submissionsSheet.getRange(targetRow, 1, 1, flatRowValues.length);
       range.setValues([flatRowValues]);
       styleDataRow(range, targetRow);
@@ -305,7 +366,7 @@ function doPost(e) {
       requestId,
     ]);
 
-    // Update Summary Title Banner on ARTC_Submissions Row 1
+    // Update Summary Title Banner on ARTC_Submissions_v2 Row 1
     updateBannerSummary(submissionsSheet, indexSheet);
 
     SpreadsheetApp.flush();
@@ -316,6 +377,8 @@ function doPost(e) {
       revisionNumber: revisionNumber,
       sheetRow: targetRow,
       action: action,
+      sheetName: CANONICAL_SUBMISSIONS_TAB,
+      totalColumns: flatRowValues.length,
       processingTimeMs: new Date().getTime() - startTime,
       syncedAt: new Date().toISOString(),
     });
@@ -338,8 +401,8 @@ function doPost(e) {
  */
 function getAnswerLabel(payload, qId, code) {
   const labels = (payload && payload.answerLabels) || {};
-  if (labels[qId] && typeof labels[qId] === 'string' && labels[qId].trim() !== '') {
-    return labels[qId];
+  if (labels[qId] !== undefined && labels[qId] !== null && String(labels[qId]).trim() !== '') {
+    return String(labels[qId]);
   }
   return formatSingleLabel(code);
 }
@@ -357,16 +420,47 @@ function getAnswerMultiLabels(payload, qId, codes) {
       return labels[qId];
     }
   }
-  return formatMultiLabel(codes);
+  if (Array.isArray(codes)) {
+    return codes.map(formatSingleLabel).join('; ');
+  }
+  return formatSingleLabel(codes);
 }
 
 /**
- * Format flat wide clinical reporting row matching the approved questionnaire exactly with paired Code & Label columns.
+ * Format rating labels for matrix rows (1-5 scale)
+ */
+function formatMatrixRating(val) {
+  if (val === undefined || val === null || val === '') return '';
+  const str = String(val).toLowerCase();
+  if (str === '1' || str.includes('no_impact') || str.includes('1')) return 'No impact (1)';
+  if (str === '2' || str.includes('slight') || str.includes('2')) return 'Slight impact (2)';
+  if (str === '3' || str.includes('moderate') || str.includes('3')) return 'Moderate impact (3)';
+  if (str === '4' || str.includes('major') || str.includes('4')) return 'Major impact (4)';
+  if (str === '5' || str.includes('very_major') || str.includes('5')) return 'Very major impact (5)';
+  return String(val);
+}
+
+/**
+ * Format confidence rating labels (1-4 scale)
+ */
+function formatConfidenceRating(val) {
+  if (val === undefined || val === null || val === '') return '';
+  const str = String(val).toLowerCase();
+  if (str === '1' || str.includes('not_confident') || str.includes('1')) return 'Not confident (1)';
+  if (str === '2' || str.includes('slightly') || str.includes('2')) return 'Slightly confident (2)';
+  if (str === '3' || str.includes('moderately') || str.includes('3')) return 'Moderately confident (3)';
+  if (str === '4' || str.includes('very_confident') || str.includes('4')) return 'Very confident (4)';
+  return String(val);
+}
+
+/**
+ * Format exact 50-column row matching CANONICAL_EXPORT_MANIFEST exactly.
  */
 function formatSubmissionsRow(payload) {
   const answers = payload.answers || {};
   const others = payload.otherSpecifyValues || {};
-  const isRevision = (payload.revisionNumber || 1) > 1;
+  const q10 = answers.q10_impact_matrix || {};
+  const q13 = answers.q13_confidence_matrix || {};
 
   const q1_state_code = answers.q1_state || '';
   const q1_state = getAnswerLabel(payload, 'q1_state', answers.q1_state || others.q1_state || '');
@@ -381,69 +475,56 @@ function formatSubmissionsRow(payload) {
   const q4_role = getAnswerLabel(payload, 'q4_role', answers.q4_role || '');
   const q4_role_other = others.q4_role || '';
 
-  const q5_prevalence_code = answers.q5_prevalence || '';
   const q5_prevalence = getAnswerLabel(payload, 'q5_prevalence', answers.q5_prevalence || '');
-
-  const q6_conditions_codes = Array.isArray(answers.q6_conditions) ? answers.q6_conditions.join('; ') : (answers.q6_conditions || '');
   const q6_conditions = getAnswerMultiLabels(payload, 'q6_conditions', answers.q6_conditions);
   const q6_other = others.q6_conditions || '';
-
-  const q7_specialised_codes = Array.isArray(answers.q7_specialised_support) ? answers.q7_specialised_support.join('; ') : (answers.q7_specialised_support || '');
   const q7_specialised = getAnswerMultiLabels(payload, 'q7_specialised_support', answers.q7_specialised_support);
-
-  const q8_groups_codes = Array.isArray(answers.q8_vulnerable_groups) ? answers.q8_vulnerable_groups.join('; ') : (answers.q8_vulnerable_groups || '');
   const q8_groups = getAnswerMultiLabels(payload, 'q8_vulnerable_groups', answers.q8_vulnerable_groups);
   const q8_other = others.q8_vulnerable_groups || '';
-
-  const q9_points_codes = Array.isArray(answers.q9_care_journey_points) ? answers.q9_care_journey_points.join('; ') : (answers.q9_care_journey_points || '');
   const q9_points = getAnswerMultiLabels(payload, 'q9_care_journey_points', answers.q9_care_journey_points);
   const q9_other = others.q9_care_journey_points || '';
 
-  const q10 = answers.q10_impact_matrix || {};
-  const q10_1 = formatMatrixColLabel(q10.row_adherence);
-  const q10_2 = formatMatrixColLabel(q10.row_retention);
-  const q10_3 = formatMatrixColLabel(q10.row_timely_initiation);
-  const q10_4 = formatMatrixColLabel(q10.row_appointment_attendance);
-  const q10_5 = formatMatrixColLabel(q10.row_viral_suppression);
-  const q10_6 = formatMatrixColLabel(q10.row_quality_of_life);
+  const q10_1 = formatMatrixRating(q10.row_adherence);
+  const q10_2 = formatMatrixRating(q10.row_retention);
+  const q10_3 = formatMatrixRating(q10.row_timely_initiation);
+  const q10_4 = formatMatrixRating(q10.row_appointment_attendance);
+  const q10_5 = formatMatrixRating(q10.row_viral_suppression);
+  const q10_6 = formatMatrixRating(q10.row_quality_of_life);
 
-  const q11_approaches_codes = Array.isArray(answers.q11_identification_approaches) ? answers.q11_identification_approaches.join('; ') : (answers.q11_identification_approaches || '');
   const q11_approaches = getAnswerMultiLabels(payload, 'q11_identification_approaches', answers.q11_identification_approaches);
   const q11_other = others.q11_identification_approaches || '';
-
-  const q12_tools_codes = Array.isArray(answers.q12_screening_tools) ? answers.q12_screening_tools.join('; ') : (answers.q12_screening_tools || '');
   const q12_tools = getAnswerMultiLabels(payload, 'q12_screening_tools', answers.q12_screening_tools);
   const q12_other = others.q12_screening_tools || '';
 
-  const q13 = answers.q13_confidence_matrix || {};
-  const q13_1 = formatConfidenceColLabel(q13.row_recognising_common);
-  const q13_2 = formatConfidenceColLabel(q13.row_identifying_suicide_risk);
-  const q13_3 = formatConfidenceColLabel(q13.row_triaging_specialist);
+  const q13_1 = formatConfidenceRating(q13.row_recognising_common);
+  const q13_2 = formatConfidenceRating(q13.row_identifying_suicide_risk);
+  const q13_3 = formatConfidenceRating(q13.row_triaging_specialist);
 
-  const q14_adequacy_code = answers.q14_service_adequacy || '';
   const q14_adequacy = getAnswerLabel(payload, 'q14_service_adequacy', answers.q14_service_adequacy || '');
-
-  const q15_pathway_code = answers.q15_referral_pathways || '';
   const q15_pathway = getAnswerLabel(payload, 'q15_referral_pathways', answers.q15_referral_pathways || '');
-
-  const q16_feedback_code = answers.q16_feedback_frequency || '';
   const q16_feedback = getAnswerLabel(payload, 'q16_feedback_frequency', answers.q16_feedback_frequency || '');
-
-  const q17_destinations_codes = Array.isArray(answers.q17_referral_destinations) ? answers.q17_referral_destinations.join('; ') : (answers.q17_referral_destinations || '');
   const q17_destinations = getAnswerMultiLabels(payload, 'q17_referral_destinations', answers.q17_referral_destinations);
   const q17_other = others.q17_referral_destinations || '';
+  const q18_primary = getAnswerLabel(payload, 'q18_primary_destination', answers.q18_primary_destination || '');
 
   const q19_1 = answers.q19_rec1 || '';
   const q19_2 = answers.q19_rec2 || '';
   const q19_3 = answers.q19_rec3 || '';
 
+  const isRevision = (Number(payload.revisionNumber) || 1) > 1;
+
   return [
-    payload.submissionId,
-    payload.revisionNumber || 1,
-    'art-centre-mental-health v' + (payload.formVersion || '1.0.0'),
-    isRevision ? 'synced_revision' : 'synced',
-    payload.submittedAt || new Date().toISOString(),
+    // 1-8: Metadata
+    String(payload.submissionId || ''),
+    Number(payload.revisionNumber) || 1,
+    String(payload.serverStatus || 'accepted'),
+    String(payload.sheetsStatus || 'exported'),
+    String(payload.formId || 'art-centre-mental-health'),
+    'v' + String(payload.formVersion || '1.0.0'),
+    String(payload.submittedAt || payload.clientSubmittedAt || new Date().toISOString()),
     new Date().toISOString(),
+
+    // 9-17: Section 1 Facility Profile
     q1_state_code,
     q1_state,
     q2_district_code,
@@ -453,17 +534,14 @@ function formatSubmissionsRow(payload) {
     q4_role_code,
     q4_role,
     q4_role_other,
-    q5_prevalence_code,
+
+    // 18-31: Section 2 Mental Health Needs
     q5_prevalence,
-    q6_conditions_codes,
     q6_conditions,
     q6_other,
-    q7_specialised_codes,
     q7_specialised,
-    q8_groups_codes,
     q8_groups,
     q8_other,
-    q9_points_codes,
     q9_points,
     q9_other,
     q10_1,
@@ -472,29 +550,31 @@ function formatSubmissionsRow(payload) {
     q10_4,
     q10_5,
     q10_6,
-    q11_approaches_codes,
+
+    // 32-44: Section 3 Integration & Services
     q11_approaches,
     q11_other,
-    q12_tools_codes,
     q12_tools,
     q12_other,
     q13_1,
     q13_2,
     q13_3,
-    q14_adequacy_code,
     q14_adequacy,
-    q15_pathway_code,
     q15_pathway,
-    q16_feedback_code,
     q16_feedback,
-    q17_destinations_codes,
     q17_destinations,
     q17_other,
+    q18_primary,
+
+    // 45-47: Section 4 Recommendations
     q19_1,
     q19_2,
     q19_3,
+
+    // 48-50: Audit & Revisions
     payload.editReason || (isRevision ? 'Amendment' : 'Initial submission'),
     new Date().toISOString(),
+    payload.exportJobId || payload.requestId || ('exp_' + String(payload.submissionId || '').slice(0, 8)),
   ];
 }
 
@@ -522,9 +602,9 @@ function buildLongAnswerRows(payload) {
   const ans = payload.answers || {};
   const oth = payload.otherSpecifyValues || {};
 
-  const state = ans.q1_state || oth.q1_state || '';
-  const district = ans.q2_district || oth.q2_district || '';
-  const artc = ans.q3_art_centre || oth.q3_art_centre || '';
+  const state = getAnswerLabel(payload, 'q1_state', ans.q1_state || oth.q1_state || '');
+  const district = getAnswerLabel(payload, 'q2_district', ans.q2_district || oth.q2_district || '');
+  const artc = getAnswerLabel(payload, 'q3_art_centre', ans.q3_art_centre || oth.q3_art_centre || '');
 
   function addRow(section, qNum, qId, qText, aType, aCode, aLabel, mRowCode, mRowLabel, mColCode, mColLabel, specify) {
     rows.push([
@@ -550,35 +630,30 @@ function buildLongAnswerRows(payload) {
   // Section 2: Mental Health Needs
   addRow('Section 2', 'Q5', 'q5_prevalence', 'Mental Health Prevalence Proportion', 'single', ans.q5_prevalence, formatSingleLabel(ans.q5_prevalence), '', '', '', '', '');
 
-  // Q6 Multi
   if (Array.isArray(ans.q6_conditions)) {
     ans.q6_conditions.forEach(function(code) {
       addRow('Section 2', 'Q6', 'q6_conditions', 'Common Mental Health Concerns', 'multi', code, formatSingleLabel(code), '', '', '', '', oth.q6_conditions);
     });
   }
 
-  // Q7 Multi
   if (Array.isArray(ans.q7_specialised_support)) {
     ans.q7_specialised_support.forEach(function(code) {
       addRow('Section 2', 'Q7', 'q7_specialised_support', 'Require Specialised Psychiatric Support', 'multi', code, formatSingleLabel(code), '', '', '', '', '');
     });
   }
 
-  // Q8 Multi
   if (Array.isArray(ans.q8_vulnerable_groups)) {
     ans.q8_vulnerable_groups.forEach(function(code) {
       addRow('Section 2', 'Q8', 'q8_vulnerable_groups', 'Vulnerable / Disproportionately Impacted Groups', 'multi', code, formatSingleLabel(code), '', '', '', '', oth.q8_vulnerable_groups);
     });
   }
 
-  // Q9 Multi
   if (Array.isArray(ans.q9_care_journey_points)) {
     ans.q9_care_journey_points.forEach(function(code) {
       addRow('Section 2', 'Q9', 'q9_care_journey_points', 'Critical Care-Journey Points', 'multi', code, formatSingleLabel(code), '', '', '', '', oth.q9_care_journey_points);
     });
   }
 
-  // Q10 Matrix
   const q10 = ans.q10_impact_matrix || {};
   const q10Rows = [
     { code: 'row_adherence', label: 'Adherence to ART regimens' },
@@ -590,7 +665,7 @@ function buildLongAnswerRows(payload) {
   ];
   q10Rows.forEach(function(r) {
     const val = q10[r.code] || '';
-    addRow('Section 2', 'Q10', 'q10_impact_matrix', 'Impact of Unaddressed Mental Health Conditions', 'matrix', val, formatMatrixColLabel(val), r.code, r.label, val, formatMatrixColLabel(val), '');
+    addRow('Section 2', 'Q10', 'q10_impact_matrix', 'Impact of Unaddressed Mental Health Conditions', 'matrix', val, formatMatrixRating(val), r.code, r.label, val, formatMatrixRating(val), '');
   });
 
   // Section 3: Integration and Services
@@ -606,45 +681,47 @@ function buildLongAnswerRows(payload) {
     });
   }
 
-  // Q13 Matrix
   const q13 = ans.q13_confidence_matrix || {};
   const q13Rows = [
-    { code: 'row_recognising_common', label: 'Recognising common mental health symptoms' },
-    { code: 'row_identifying_suicide_risk', label: 'Identifying suicide risk / acute crisis' },
-    { code: 'row_triaging_specialist', label: 'Triaging and making appropriate specialist referrals' },
+    { code: 'row_recognising_common', label: 'Recognising symptoms of common mental health conditions' },
+    { code: 'row_identifying_suicide_risk', label: 'Identifying suicide risk / self-harm concerns' },
+    { code: 'row_triaging_specialist', label: 'Triaging and initiating referral for specialist psychiatric care' },
   ];
   q13Rows.forEach(function(r) {
     const val = q13[r.code] || '';
-    addRow('Section 3', 'Q13', 'q13_confidence_matrix', 'Confidence in Handling Mental Health Concerns', 'matrix', val, formatConfidenceColLabel(val), r.code, r.label, val, formatConfidenceColLabel(val), '');
+    addRow('Section 3', 'Q13', 'q13_confidence_matrix', 'Level of Confidence in Mental Health Care', 'matrix', val, formatConfidenceRating(val), r.code, r.label, val, formatConfidenceRating(val), '');
   });
 
-  addRow('Section 3', 'Q14', 'q14_service_adequacy', 'Adequacy of Existing Mental Health Services', 'single', ans.q14_service_adequacy, formatSingleLabel(ans.q14_service_adequacy), '', '', '', '', '');
-  addRow('Section 3', 'Q15', 'q15_referral_pathways', 'Formal Referral Pathway in Place', 'single', ans.q15_referral_pathways, formatSingleLabel(ans.q15_referral_pathways), '', '', '', '', '');
-  addRow('Section 3', 'Q16', 'q16_feedback_frequency', 'Frequency of Feedback from Referral Facilities', 'single', ans.q16_feedback_frequency, formatSingleLabel(ans.q16_feedback_frequency), '', '', '', '', '');
+  addRow('Section 3', 'Q14', 'q14_service_adequacy', 'Adequacy of Current Mental Health Services', 'single', ans.q14_service_adequacy, formatSingleLabel(ans.q14_service_adequacy), '', '', '', '', '');
+  addRow('Section 3', 'Q15', 'q15_referral_pathways', 'Formal Documented Referral Linkages', 'single', ans.q15_referral_pathways, formatSingleLabel(ans.q15_referral_pathways), '', '', '', '', '');
+  addRow('Section 3', 'Q16', 'q16_feedback_frequency', 'Frequency of Feedback Received After Referral', 'single', ans.q16_feedback_frequency, formatSingleLabel(ans.q16_feedback_frequency), '', '', '', '', '');
 
   if (Array.isArray(ans.q17_referral_destinations)) {
     ans.q17_referral_destinations.forEach(function(code) {
-      addRow('Section 3', 'Q17', 'q17_referral_destinations', 'Mental Health Referral Services Available', 'multi', code, formatSingleLabel(code), '', '', '', '', oth.q17_referral_destinations);
+      addRow('Section 3', 'Q17', 'q17_referral_destinations', 'Referral Pathways / Destinations Used', 'multi', code, formatSingleLabel(code), '', '', '', '', oth.q17_referral_destinations);
     });
   }
 
+  if (ans.q18_primary_destination) {
+    addRow('Section 3', 'Q18', 'q18_primary_destination', 'Primary Referral Destination', 'single', ans.q18_primary_destination, formatSingleLabel(ans.q18_primary_destination), '', '', '', '', '');
+  }
+
   // Section 4: Recommendations
-  addRow('Section 4', 'Q19.1', 'q19_rec1', 'Key Recommendation 1', 'text', 'rec1', ans.q19_rec1, '', '', '', '', '');
-  addRow('Section 4', 'Q19.2', 'q19_rec2', 'Key Recommendation 2', 'text', 'rec2', ans.q19_rec2, '', '', '', '', '');
-  addRow('Section 4', 'Q19.3', 'q19_rec3', 'Key Recommendation 3', 'text', 'rec3', ans.q19_rec3, '', '', '', '', '');
+  addRow('Section 4', 'Q19.1', 'q19_rec1', 'Recommendation 1: Priority Interventions', 'text', '', '', '', '', '', '', ans.q19_rec1);
+  addRow('Section 4', 'Q19.2', 'q19_rec2', 'Recommendation 2: Training and Capacity Needs', 'text', '', '', '', '', '', '', ans.q19_rec2);
+  addRow('Section 4', 'Q19.3', 'q19_rec3', 'Recommendation 3: Policy, Guidelines, Infrastructure', 'text', '', '', '', '', '', '', ans.q19_rec3);
 
   return rows;
 }
 
 function appendLongAnswers(sheet, submissionId, payload) {
   const rows = buildLongAnswerRows(payload);
-  if (rows.length > 0) {
-    const startRow = Math.max(3, sheet.getLastRow() + 1);
-    const range = sheet.getRange(startRow, 1, rows.length, rows[0].length);
-    range.setValues(rows);
-    for (let i = 0; i < rows.length; i++) {
-      styleDataRow(sheet.getRange(startRow + i, 1, 1, rows[0].length), startRow + i);
-    }
+  if (rows.length === 0) return;
+  const startRow = Math.max(3, sheet.getLastRow() + 1);
+  const range = sheet.getRange(startRow, 1, rows.length, rows[0].length);
+  range.setValues(rows);
+  for (let i = 0; i < rows.length; i++) {
+    styleDataRow(sheet.getRange(startRow + i, 1, 1, rows[0].length), startRow + i);
   }
 }
 
@@ -652,13 +729,12 @@ function replaceLongAnswers(sheet, submissionId, payload) {
   const data = sheet.getDataRange().getValues();
   const retainedRows = [];
 
-  // Retain header row (Row 2)
   if (data.length >= 2) {
     retainedRows.push(data[1]);
   }
 
   for (let i = 2; i < data.length; i++) {
-    if (String(data[i][0]) !== String(submissionId)) {
+    if (String(data[i][0]).trim() !== String(submissionId).trim()) {
       retainedRows.push(data[i]);
     }
   }
@@ -668,7 +744,6 @@ function replaceLongAnswers(sheet, submissionId, payload) {
     retainedRows.push(r);
   });
 
-  // Re-write data starting from row 2
   if (retainedRows.length > 0) {
     sheet.getRange(2, 1, retainedRows.length, retainedRows[0].length).setValues(retainedRows);
     for (let i = 1; i < retainedRows.length; i++) {
@@ -700,7 +775,7 @@ function refreshDashboardSource(dashSheet, subSheet) {
 }
 
 /**
- * Update summary title banner on ARTC_Submissions Row 1
+ * Update summary title banner on ARTC_Submissions_v2 Row 1
  */
 function updateBannerSummary(subSheet, indexSheet) {
   const totalSubmissions = Math.max(0, indexSheet.getLastRow() - 1);
@@ -711,94 +786,20 @@ function updateBannerSummary(subSheet, indexSheet) {
     'FORM VERSION: 1.0.0 | ' +
     'LAST SYNC: ' + syncDate + ' IST';
 
-  subSheet.getRange('A1:BE1').setValue(bannerText);
+  const colLetter = getColumnLetter(CANONICAL_EXPORT_MANIFEST.length);
+  subSheet.getRange('A1:' + colLetter + '1').setValue(bannerText);
 }
 
 /**
- * Comprehensive Initialization of All 7 Tabs using the Warm Sand Banner & 45-Degree Angled Pastel Headers
+ * Comprehensive Initialization of All Workbook Tabs using the Warm Sand Banner & 45-Degree Angled Pastel Headers
  */
 function initializeReportingWorkbook() {
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-
-  // Column Header Definitions with Section Color Band Groupings (57 Total Columns)
-  const headerCols = [
-    // Column 1: Submission ID (Horizontal, Solid Anchor) -> COLOR_METADATA
-    { label: '1\nSubmission ID', bg: COLOR_METADATA, width: 160 },
-    
-    // Metadata (Cols 2-6) -> COLOR_METADATA
-    { label: '2\nRevision Number', bg: COLOR_METADATA, width: 90 },
-    { label: '3\nForm Version', bg: COLOR_METADATA, width: 110 },
-    { label: '4\nSync Status', bg: COLOR_METADATA, width: 95 },
-    { label: '5\nClient Submitted At', bg: COLOR_METADATA, width: 130 },
-    { label: '6\nServer Accepted At', bg: COLOR_METADATA, width: 130 },
-
-    // Section 1: Facility Profile (Cols 7-15) -> COLOR_SECTION_1
-    { label: '7\nState Code', bg: COLOR_SECTION_1, width: 100 },
-    { label: '8\nState / UT', bg: COLOR_SECTION_1, width: 140 },
-    { label: '9\nDistrict Code', bg: COLOR_SECTION_1, width: 120 },
-    { label: '10\nDistrict', bg: COLOR_SECTION_1, width: 140 },
-    { label: '11\nART Centre Code', bg: COLOR_SECTION_1, width: 130 },
-    { label: '12\nName of ART Centre', bg: COLOR_SECTION_1, width: 230 },
-    { label: '13\nRole Code', bg: COLOR_SECTION_1, width: 100 },
-    { label: '14\nRole / Designation', bg: COLOR_SECTION_1, width: 140 },
-    { label: '15\nRole (Other Specified)', bg: COLOR_SECTION_1, width: 140 },
-
-    // Section 2: Mental Health Needs (Cols 16-34) -> COLOR_SECTION_2
-    { label: '16\nQ5: Prevalence Code', bg: COLOR_SECTION_2, width: 110 },
-    { label: '17\nQ5: Prevalence', bg: COLOR_SECTION_2, width: 140 },
-    { label: '18\nQ6: Conditions Codes', bg: COLOR_SECTION_2, width: 150 },
-    { label: '19\nQ6: Common Conditions', bg: COLOR_SECTION_2, width: 210 },
-    { label: '20\nQ6: Other Conditions', bg: COLOR_SECTION_2, width: 140 },
-    { label: '21\nQ7: Specialised Codes', bg: COLOR_SECTION_2, width: 140 },
-    { label: '22\nQ7: Specialised Support', bg: COLOR_SECTION_2, width: 190 },
-    { label: '23\nQ8: Vulnerable Codes', bg: COLOR_SECTION_2, width: 140 },
-    { label: '24\nQ8: Vulnerable Groups', bg: COLOR_SECTION_2, width: 200 },
-    { label: '25\nQ8: Other Groups', bg: COLOR_SECTION_2, width: 140 },
-    { label: '26\nQ9: Care Journey Codes', bg: COLOR_SECTION_2, width: 140 },
-    { label: '27\nQ9: Care Journey Points', bg: COLOR_SECTION_2, width: 200 },
-    { label: '28\nQ9: Other Points', bg: COLOR_SECTION_2, width: 140 },
-    { label: '29\nQ10.1: Adherence Impact', bg: COLOR_SECTION_2, width: 130 },
-    { label: '30\nQ10.2: Retention Impact', bg: COLOR_SECTION_2, width: 130 },
-    { label: '31\nQ10.3: Initiation Impact', bg: COLOR_SECTION_2, width: 130 },
-    { label: '32\nQ10.4: Attendance Impact', bg: COLOR_SECTION_2, width: 130 },
-    { label: '33\nQ10.5: Viral Suppression Impact', bg: COLOR_SECTION_2, width: 140 },
-    { label: '34\nQ10.6: Quality of Life Impact', bg: COLOR_SECTION_2, width: 140 },
-
-    // Section 3: Integration & Services (Cols 35-52) -> COLOR_SECTION_3
-    { label: '35\nQ11: Approaches Codes', bg: COLOR_SECTION_3, width: 140 },
-    { label: '36\nQ11: Identification Approaches', bg: COLOR_SECTION_3, width: 200 },
-    { label: '37\nQ11: Other Approaches', bg: COLOR_SECTION_3, width: 140 },
-    { label: '38\nQ12: Screening Tools Codes', bg: COLOR_SECTION_3, width: 140 },
-    { label: '39\nQ12: Screening Tools Used', bg: COLOR_SECTION_3, width: 170 },
-    { label: '40\nQ12: Other Tools', bg: COLOR_SECTION_3, width: 130 },
-    { label: '41\nQ13.1: Confidence (Symptoms)', bg: COLOR_SECTION_3, width: 140 },
-    { label: '42\nQ13.2: Confidence (Suicide Risk)', bg: COLOR_SECTION_3, width: 140 },
-    { label: '43\nQ13.3: Confidence (Triaging)', bg: COLOR_SECTION_3, width: 140 },
-    { label: '44\nQ14: Service Adequacy Code', bg: COLOR_SECTION_3, width: 120 },
-    { label: '45\nQ14: Service Adequacy', bg: COLOR_SECTION_3, width: 140 },
-    { label: '46\nQ15: Referral Pathway Code', bg: COLOR_SECTION_3, width: 130 },
-    { label: '47\nQ15: Referral Pathway', bg: COLOR_SECTION_3, width: 170 },
-    { label: '48\nQ16: Feedback Frequency Code', bg: COLOR_SECTION_3, width: 130 },
-    { label: '49\nQ16: Feedback Frequency', bg: COLOR_SECTION_3, width: 140 },
-    { label: '50\nQ17: Destinations Codes', bg: COLOR_SECTION_3, width: 140 },
-    { label: '51\nQ17: Referral Destinations', bg: COLOR_SECTION_3, width: 200 },
-    { label: '52\nQ17: Other Destinations', bg: COLOR_SECTION_3, width: 140 },
-
-    // Section 4: Recommendations (Cols 53-55) -> COLOR_SECTION_4
-    { label: '53\nQ18.1: Recommendation 1', bg: COLOR_SECTION_4, width: 220 },
-    { label: '54\nQ18.2: Recommendation 2', bg: COLOR_SECTION_4, width: 220 },
-    { label: '55\nQ18.3: Recommendation 3', bg: COLOR_SECTION_4, width: 220 },
-
-    // Audit & Revision (Cols 56-57) -> COLOR_AUDIT
-    { label: '56\nEdit Reason', bg: COLOR_AUDIT, width: 180 },
-    { label: '57\nLast Synced Timestamp', bg: COLOR_AUDIT, width: 140 }
-  ];
-
-  const totalCols = headerCols.length;
+  const totalCols = CANONICAL_EXPORT_MANIFEST.length;
   const colLetter = getColumnLetter(totalCols);
 
-  // 1. ARTC_Submissions Tab
-  let subSheet = getOrCreateSheet(ss, 'ARTC_Submissions');
+  // 1. ARTC_Submissions_v2 Tab (Dedicated Canonical Tab)
+  let subSheet = getOrCreateSheet(ss, CANONICAL_SUBMISSIONS_TAB);
   subSheet.clear();
 
   // Row 1: Warm Sand Banner
@@ -819,7 +820,7 @@ function initializeReportingWorkbook() {
   // Column 1 (Submission ID): Solid horizontal orientation (0°), centered, fully shaded (#E2E8F0)
   const col1Range = subSheet.getRange(2, 1);
   col1Range
-    .setValue('1\nSubmission ID')
+    .setValue('1\n' + CANONICAL_EXPORT_MANIFEST[0].header)
     .setBackground(COLOR_METADATA)
     .setFontColor(BANNER_FG)
     .setFontWeight('bold')
@@ -829,10 +830,10 @@ function initializeReportingWorkbook() {
     .setVerticalAlignment('middle')
     .setWrap(true)
     .setBorder(true, true, true, true, true, true, BORDER_COLOR, SpreadsheetApp.BorderStyle.SOLID);
-  subSheet.setColumnWidth(1, headerCols[0].width);
+  subSheet.setColumnWidth(1, CANONICAL_EXPORT_MANIFEST[0].width);
 
-  // Columns 2 to totalCols (B to AQ): 45-degree angled text headers with section pastel colors
-  const angledLabels = [headerCols.slice(1).map(function(c) { return c.label; })];
+  // Columns 2 to 50: 45-degree angled text headers with section pastel colors
+  const angledLabels = [CANONICAL_EXPORT_MANIFEST.slice(1).map(function(c) { return c.index + '\n' + c.header; })];
   const angledRange = subSheet.getRange(2, 2, 1, totalCols - 1);
   angledRange
     .setValues(angledLabels)
@@ -845,24 +846,11 @@ function initializeReportingWorkbook() {
     .setBorder(true, true, true, true, true, true, BORDER_COLOR, SpreadsheetApp.BorderStyle.SOLID);
 
   for (let c = 1; c < totalCols; c++) {
-    subSheet.getRange(2, c + 1).setBackground(headerCols[c].bg);
-    subSheet.setColumnWidth(c + 1, headerCols[c].width);
+    subSheet.getRange(2, c + 1).setBackground(CANONICAL_EXPORT_MANIFEST[c].bg);
+    subSheet.setColumnWidth(c + 1, CANONICAL_EXPORT_MANIFEST[c].width);
   }
 
-  subSheet.setRowHeight(2, 110); // Ample clearance for 45-degree angled text
-
-  // Pre-format Rows 3 to 60 with alternating cream shading and gridlines
-  for (let r = 3; r <= 60; r++) {
-    const isEven = r % 2 === 0;
-    subSheet.getRange(r, 1, 1, totalCols)
-      .setBackground(isEven ? ZEBRA_EVEN : ZEBRA_ODD)
-      .setFontColor('#1E293B')
-      .setFontSize(9.5)
-      .setVerticalAlignment('middle')
-      .setBorder(true, true, true, true, true, true, GRID_BORDER, SpreadsheetApp.BorderStyle.SOLID);
-  }
-
-  // Only freeze Rows (DO NOT freeze columns when Row 1 is a merged banner)
+  subSheet.setRowHeight(2, 110);
   subSheet.setFrozenRows(2);
 
   // 2. ARTC_Answers_Long Tab
@@ -884,10 +872,9 @@ function initializeReportingWorkbook() {
     .setVerticalAlignment('middle');
   longSheet.setRowHeight(1, 28);
 
-  // Long sheet Column 1 horizontal, 2+ angled
   longSheet.getRange(2, 1)
     .setValue('Submission ID')
-    .setBackground(COLOR_SECTION_1)
+    .setBackground(COLOR_FACILITY)
     .setFontColor(BANNER_FG)
     .setFontWeight('bold')
     .setFontSize(9.5)
@@ -900,7 +887,7 @@ function initializeReportingWorkbook() {
   const longAngledRange = longSheet.getRange(2, 2, 1, longHeaders.length - 1);
   longAngledRange
     .setValues(longAngledLabels)
-    .setBackground(COLOR_SECTION_1)
+    .setBackground(COLOR_FACILITY)
     .setFontColor(BANNER_FG)
     .setFontWeight('bold')
     .setFontSize(9.5)
@@ -910,7 +897,7 @@ function initializeReportingWorkbook() {
   longSheet.setRowHeight(2, 100);
   longSheet.setFrozenRows(2);
 
-  // 3. Submission_Index Tab (Hidden registry)
+  // 3. Submission_Index Tab
   let indexSheet = getOrCreateSheet(ss, 'Submission_Index');
   indexSheet.clear();
   const indexHeaders = ['Submission ID', 'Current Revision Number', 'ARTC Submissions Row', 'Last Export Timestamp', 'Export Hash'];
@@ -969,19 +956,18 @@ function initializeReportingWorkbook() {
   const lookupHeaders = ['State / UT ID', 'State / UT Name', 'District ID', 'District Name', 'ART Centre Code', 'ART Centre Name', 'Facility Type', 'Active'];
   lookupSheet.getRange(1, 1, 1, lookupHeaders.length)
     .setValues([lookupHeaders])
-    .setBackground(COLOR_SECTION_1)
+    .setBackground(COLOR_FACILITY)
     .setFontColor(BANNER_FG)
     .setFontWeight('bold');
   lookupSheet.setFrozenRows(1);
 
-  // Seed sample reference lookup data
   lookupSheet.getRange(2, 1, 6, 8).setValues([
     ['state_mh', 'Maharashtra', 'dist_mumbai', 'Mumbai City', 'MH-MUM-01', 'KEM Hospital ART Centre, Parel', 'Government Medical College', true],
     ['state_mh', 'Maharashtra', 'dist_mumbai', 'Mumbai City', 'MH-MUM-02', 'Grant Medical College & Sir JJ Group of Hospitals ART Centre', 'Government Medical College', true],
-    ['state_mh', 'Maharashtra', 'dist_pune', 'Pune', 'MH-PUN-01', 'B.J. Government Medical College & Sassoon General Hospital ART Centre', 'Government Medical College', true],
+    ['state_mh', 'Maharashtra', 'dist_state_mh_thane', 'Thane', 'artc_280_thane', 'Civil Hospital ART Centre, Thane', 'District Hospital', true],
     ['state_dl', 'Delhi (NCT)', 'dist_south_delhi', 'South Delhi', 'DL-SOU-01', 'VMMC & Safdarjung Hospital ART Centre', 'Central Government Hospital', true],
     ['state_ka', 'Karnataka', 'dist_bengaluru_urban', 'Bengaluru Urban', 'KA-BEN-01', 'Bowring & Lady Curzon Hospital ART Centre', 'Government Hospital', true],
-    ['state_up', 'Uttar Pradesh', 'dist_lucknow', 'Lucknow', 'UP-LUC-01', "King George's Medical University (KGMU) ART Centre", 'Medical University', true],
+    ['state_up', 'Uttar Pradesh', 'dist_lucknow', 'UP-LUC-01', 'artc_kgmu', "King George's Medical University (KGMU) ART Centre", 'Medical University', true],
   ]);
 
   // 6. README Tab (Data Dictionary & Architecture)
@@ -994,9 +980,10 @@ function initializeReportingWorkbook() {
     ['Workbook Purpose', 'Authoritative live clinical data repository for the NACO/Alliance Mental Health Assessment within ART Services.'],
     ['Spreadsheet ID', SPREADSHEET_ID],
     ['Apps Script ID', '1nNQoeaZYeDZuH_1eqhocZfp92_LXTYlG4DWrLH9aW48iSBeTZ0R0W4b1'],
+    ['Canonical Manifest', 'Strictly synchronized 50-column manifest. Row 2 headers and data rows align 1:1 with zero drift.'],
     ['Architecture & In-Place Updates', 'Uses LockService.getScriptLock(30s). Revisions update the existing row in place. 0 duplicate rows.'],
     ['Theme & Design', 'Warm Sand Title Banner (#F6E3B8), 45-degree angled headers, section-coded pastel color bands, and cream row shading.'],
-    ['Tab 1: ARTC_Submissions', 'Flat wide reporting sheet with 1 row per submission, latest revision only, and human-readable labels.'],
+    ['Tab 1: ARTC_Submissions_v2', 'Canonical 50-column reporting sheet with 1 row per submission, latest revision only, and human-readable labels.'],
     ['Tab 2: ARTC_Answers_Long', 'Longitudinal normalized table (1 row per answer) suitable for matrix-level and choice-level aggregate analysis.'],
     ['Tab 3: Submission_Index', 'Internal ID-to-Row pointer registry used to perform in-place updates.'],
     ['Tab 4: Sync_Audit', 'Immutable audit log tracking every creation, revision edit, retry attempt, and timestamp.'],
@@ -1013,38 +1000,42 @@ function initializeReportingWorkbook() {
   let dashSheet = getOrCreateSheet(ss, 'Dashboard_Source');
   dashSheet.clear();
   dashSheet.getRange(1, 1, 1, totalCols)
-    .setValues([headerCols.map(function(c) { return c.label.replace('\n', ' - '); })])
+    .setValues([CANONICAL_EXPORT_MANIFEST.map(function(c) { return c.index + ' - ' + c.header; })])
     .setBackground('#1E293B')
     .setFontColor('#FFFFFF')
     .setFontWeight('bold');
   dashSheet.setFrozenRows(1);
-
-  // Clean up default empty 'Sheet1' if present
-  const sheet1 = ss.getSheetByName('Sheet1');
-  if (sheet1 && ss.getSheets().length > 1) {
-    try { ss.deleteSheet(sheet1); } catch(e) {}
-  }
-
-  Logger.log('Successfully initialized all 7 clinical reporting tabs with warm pastel register theme.');
 }
 
-/**
- * Helper to ensure a sheet exists and return it safely.
- */
-function getOrCreateSheet(ss, sheetName, defaultHeaders) {
-  let sheet = ss.getSheetByName(sheetName);
+function ensureWorkbookInitialized(ss) {
+  let subSheet = ss.getSheetByName(CANONICAL_SUBMISSIONS_TAB);
+  let indexSheet = ss.getSheetByName('Submission_Index');
+  if (!subSheet || !indexSheet) {
+    initializeReportingWorkbook();
+  }
+}
+
+function getOrCreateSheet(ss, name, headers) {
+  let sheet = ss.getSheetByName(name);
   if (!sheet) {
-    sheet = ss.insertSheet(sheetName);
-    if (defaultHeaders && defaultHeaders.length > 0) {
-      sheet.appendRow(defaultHeaders);
+    sheet = ss.insertSheet(name);
+    if (headers && headers.length > 0) {
+      sheet.appendRow(headers);
     }
   }
   return sheet;
 }
 
-/**
- * Helper to convert 1-based column number to A1 column letter.
- */
+function formatSingleLabel(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/^dist_(state_[a-z]+_)?/i, '')
+    .replace(/^state_/i, '')
+    .replace(/^artc_/i, '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, function(l) { return l.toUpperCase(); });
+}
+
 function getColumnLetter(colIndex) {
   let temp, letter = '';
   while (colIndex > 0) {
@@ -1055,742 +1046,109 @@ function getColumnLetter(colIndex) {
   return letter;
 }
 
-/**
- * Ensure all 7 sheets exist without deleting existing data.
- */
-function ensureWorkbookInitialized(ss) {
-  const required = ['ARTC_Submissions', 'ARTC_Answers_Long', 'Submission_Index', 'Sync_Audit', 'Lookup_State_District_ARTC', 'README', 'Dashboard_Source'];
-  for (let i = 0; i < required.length; i++) {
-    if (!ss.getSheetByName(required[i])) {
-      initializeReportingWorkbook();
-      return;
-    }
-  }
-}
-
-/**
- * Install automatic time-driven trigger in Google Apps Script.
- * Ensures continuous background sync pulse and auto-refresh.
- */
-function installAutoSyncTrigger() {
-  const triggers = ScriptApp.getProjectTriggers();
-  for (let i = 0; i < triggers.length; i++) {
-    if (triggers[i].getHandlerFunction() === 'scheduledSyncPulse') {
-      ScriptApp.deleteTrigger(triggers[i]);
-    }
-  }
-
-  ScriptApp.newTrigger('scheduledSyncPulse')
-    .timeBased()
-    .everyMinutes(1)
-    .create();
-
-  Logger.log('Successfully installed automatic 1-minute synchronization trigger.');
-}
-
-/**
- * Scheduled trigger handler to keep banner metadata and index up to date.
- */
-function scheduledSyncPulse() {
-  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  ensureWorkbookInitialized(ss);
-  const subSheet = ss.getSheetByName('ARTC_Submissions');
-  const indexSheet = ss.getSheetByName('Submission_Index');
-  if (subSheet && indexSheet) {
-    updateBannerSummary(subSheet, indexSheet);
-  }
-}
-
-/**
- * Deterministic Test Function to verify Rev 1 creation and Rev 2 in-place update.
- */
-function runStagingIntegrationTest() {
-  const testSubId = 'e7d56e43-1234-4567-89ab-cdef01234567';
-  executeLiveStagingFlow(testSubId);
-}
-
-/**
- * Execute controlled staging test flow directly against the live spreadsheet.
- */
-function executeLiveStagingFlow(submissionId) {
-  const submittedAt = new Date().toISOString();
-
-  Logger.log('--- Step 1: Submitting Test Record (Revision 1) ---');
-  const payloadRev1 = {
-    submissionId: submissionId,
-    revisionNumber: 1,
-    formVersion: '1.0.0',
-    submittedAt: submittedAt,
-    workerAttempt: 1,
-    answers: {
-      consent: 'agree',
-      q1_state: 'state_mh',
-      q2_district: 'dist_mumbai',
-      q3_art_centre: 'KEM Hospital ART Centre, Parel',
-      q4_role: 'doctor',
-      q5_prevalence: 'moderately_common',
-      q6_conditions: ['depression', 'anxiety_panic'],
-      q7_specialised_support: ['depression'],
-      q8_vulnerable_groups: ['adolescents_young_adults'],
-      q9_care_journey_points: ['art_initiation_early_phase'],
-      q10_impact_matrix: {
-        row_adherence: 'col_major_impact',
-        row_retention: 'col_moderate_impact',
-        row_timely_initiation: 'col_slight_impact',
-        row_appointment_attendance: 'col_major_impact',
-        row_viral_suppression: 'col_very_major_impact',
-        row_quality_of_life: 'col_very_major_impact'
-      },
-      q11_identification_approaches: ['routine_clinical_enquiry_doctor'],
-      q12_screening_tools: ['phq_2', 'phq_9'],
-      q13_confidence_matrix: {
-        row_recognising_common: 'col_very_confident',
-        row_identifying_suicide_risk: 'col_moderately_confident',
-        row_triaging_specialist: 'col_slightly_confident'
-      },
-      q14_service_adequacy: 'adequate',
-      q15_referral_pathways: 'formal_documented_pathway',
-      q16_feedback_frequency: 'sometimes_received',
-      q17_referral_destinations: ['dmhp_services'],
-      q19_rec1: 'Staging Rec 1: Clinical screening protocol at triage',
-      q19_rec2: 'Staging Rec 2: Continuous training on suicide triage',
-      q19_rec3: 'Staging Rec 3: Strengthen bi-directional feedback'
-    },
-    answerLabels: {
-      q1_state: 'Maharashtra',
-      q2_district: 'Mumbai',
-      q3_art_centre: 'KEM Hospital ART Centre, Parel',
-      q4_role: 'Doctor (SMO/MO)',
-      q5_prevalence: 'Moderately common (41–60%)',
-      q6_conditions: ['Depression', 'Anxiety or panic disorders'],
-      q7_specialised_support: ['Depression'],
-      q8_vulnerable_groups: ['Adolescents and young adults (10–24 years)'],
-      q9_care_journey_points: ['At ART initiation / early treatment phase (first 6 months)'],
-      q11_identification_approaches: ['Routine clinical enquiry by a doctor'],
-      q12_screening_tools: ['PHQ-2', 'PHQ-9'],
-      q14_service_adequacy: 'Adequate — generally meets the needs of patients',
-      q15_referral_pathways: 'Formal documented referral pathway exists',
-      q16_feedback_frequency: 'Sometimes received',
-      q17_referral_destinations: ['District Mental Health Programme (DMHP) services']
-    },
-    otherSpecifyValues: {}
-  };
-  const res1 = doPost({ postData: { contents: JSON.stringify(payloadRev1) } });
-  Logger.log('Rev 1 Response: ' + res1.getContent());
-
-  Logger.log('--- Step 2: Submitting Revision Edit (Revision 2) ---');
-  const payloadRev2 = {
-    submissionId: submissionId,
-    revisionNumber: 2,
-    formVersion: '1.0.0',
-    submittedAt: submittedAt,
-    editReason: 'Corrected recommendations after clinical review',
-    workerAttempt: 1,
-    answers: Object.assign({}, payloadRev1.answers, {
-      q19_rec1: 'Staging Rec 1 (Amended): Dedicated Tele-MANAS linkage at pharmacy'
-    }),
-    answerLabels: Object.assign({}, payloadRev1.answerLabels),
-    otherSpecifyValues: {}
-  };
-  const res2 = doPost({ postData: { contents: JSON.stringify(payloadRev2) } });
-  Logger.log('Rev 2 Response: ' + res2.getContent());
-
-  Logger.log('--- Step 3: Submitting Duplicate Revision 2 (Idempotency Check) ---');
-  const res3 = doPost({ postData: { contents: JSON.stringify(payloadRev2) } });
-  Logger.log('Rev 2 Retry Response: ' + res3.getContent());
-
-  Logger.log('--- Integration Test Finished Successfully ---');
-}
-
-/**
- * Generate comprehensive live verification report reading actual Google Sheets data.
- */
-function generateLiveVerificationReport(ss, targetSubId) {
-  const report = {
-    ok: true,
-    spreadsheetId: SPREADSHEET_ID,
-    testedSubmissionId: targetSubId,
-    timestamp: new Date().toISOString(),
-    tabs: {}
-  };
-
-  // 1. ARTC_Submissions Check
-  const subSheet = ss.getSheetByName('ARTC_Submissions');
-  if (subSheet) {
-    const data = subSheet.getDataRange().getValues();
-    const matchingRows = [];
-    for (let r = 2; r < data.length; r++) { // Data starts row 3 (idx 2)
-      if (String(data[r][0]) === String(targetSubId)) {
-        matchingRows.push({
-          rowNumber: r + 1,
-          submissionId: data[r][0],
-          revisionNumber: data[r][1],
-          syncStatus: data[r][3],
-          stateCode: data[r][6],
-          state: data[r][7],
-          districtCode: data[r][8],
-          district: data[r][9],
-          artCentreCode: data[r][10],
-          artCentre: data[r][11],
-          roleCode: data[r][12],
-          role: data[r][13],
-          editReason: data[r][55],
-          lastSyncedAt: data[r][56]
-        });
-      }
-    }
-    report.tabs.ARTC_Submissions = {
-      tabExists: true,
-      totalRows: data.length,
-      matchingRowsCount: matchingRows.length,
-      hasExactOneRow: matchingRows.length === 1,
-      latestRevision: matchingRows.length > 0 ? matchingRows[0].revisionNumber : null,
-      rows: matchingRows,
-      frozenRows: subSheet.getFrozenRows()
-    };
-  } else {
-    report.tabs.ARTC_Submissions = { tabExists: false };
-  }
-
-  // 2. Submission_Index Check
-  const indexSheet = ss.getSheetByName('Submission_Index');
-  if (indexSheet) {
-    const data = indexSheet.getDataRange().getValues();
-    const matchingEntries = [];
-    for (let r = 1; r < data.length; r++) {
-      if (String(data[r][0]) === String(targetSubId)) {
-        matchingEntries.push({
-          rowNumber: r + 1,
-          submissionId: data[r][0],
-          currentRevisionNumber: data[r][1],
-          targetRowPointer: data[r][2],
-          lastExportTimestamp: data[r][3]
-        });
-      }
-    }
-    report.tabs.Submission_Index = {
-      tabExists: true,
-      totalEntries: Math.max(0, data.length - 1),
-      matchingEntriesCount: matchingEntries.length,
-      hasExactOneEntry: matchingEntries.length === 1,
-      currentRevision: matchingEntries.length > 0 ? matchingEntries[0].currentRevisionNumber : null,
-      rowPointer: matchingEntries.length > 0 ? matchingEntries[0].targetRowPointer : null,
-      entries: matchingEntries
-    };
-  } else {
-    report.tabs.Submission_Index = { tabExists: false };
-  }
-
-  // 3. ARTC_Answers_Long Check
-  const longSheet = ss.getSheetByName('ARTC_Answers_Long');
-  if (longSheet) {
-    const data = longSheet.getDataRange().getValues();
-    const matchingAnswers = [];
-    for (let r = 2; r < data.length; r++) {
-      if (String(data[r][0]) === String(targetSubId)) {
-        matchingAnswers.push({
-          revisionNumber: data[r][1],
-          questionId: data[r][8],
-          answerCode: data[r][11],
-          answerLabel: data[r][12],
-          isCurrentRevision: data[r][18]
-        });
-      }
-    }
-    report.tabs.ARTC_Answers_Long = {
-      tabExists: true,
-      totalDataRows: Math.max(0, data.length - 2),
-      matchingAnswersCount: matchingAnswers.length,
-      hasCurrentRevisionOnly: matchingAnswers.every(function(a) { return Number(a.revisionNumber) === (matchingRows.length > 0 ? matchingRows[0].revisionNumber : 2); }),
-    };
-  } else {
-    report.tabs.ARTC_Answers_Long = { tabExists: false };
-  }
-
-  // 4. Sync_Audit Check
-  const auditSheet = ss.getSheetByName('Sync_Audit');
-  if (auditSheet) {
-    const data = auditSheet.getDataRange().getValues();
-    const matchingEvents = [];
-    for (let r = 2; r < data.length; r++) {
-      if (String(data[r][1]) === String(targetSubId)) {
-        matchingEvents.push({
-          auditId: data[r][0],
-          revisionNumber: data[r][2],
-          action: data[r][3],
-          eventTimestamp: data[r][4],
-          sheetRow: data[r][7],
-          result: data[r][9]
-        });
-      }
-    }
-    const actions = matchingEvents.map(function(e) { return e.action; });
-    report.tabs.Sync_Audit = {
-      tabExists: true,
-      totalEvents: Math.max(0, data.length - 2),
-      matchingEventsCount: matchingEvents.length,
-      hasCreatedEvent: actions.indexOf('created') !== -1,
-      hasUpdatedEvent: actions.indexOf('updated') !== -1,
-      hasRetryEvent: actions.indexOf('idempotent_refresh') !== -1,
-      hasFailedEvent: matchingEvents.some(function(e) { return e.result !== 'SUCCESS'; }),
-      events: matchingEvents
-    };
-  } else {
-    report.tabs.Sync_Audit = { tabExists: false };
-  }
-
-  // 5. Dashboard_Source Check
-  const dashSheet = ss.getSheetByName('Dashboard_Source');
-  if (dashSheet) {
-    const data = dashSheet.getDataRange().getValues();
-    const matchingRows = [];
-    for (let r = 1; r < data.length; r++) {
-      if (String(data[r][0]) === String(targetSubId)) {
-        matchingRows.push({
-          rowNumber: r + 1,
-          submissionId: data[r][0],
-          revisionNumber: data[r][1],
-          q18Value: data[r][37]
-        });
-      }
-    }
-    report.tabs.Dashboard_Source = {
-      tabExists: true,
-      totalRows: Math.max(0, data.length - 1),
-      matchingRowsCount: matchingRows.length,
-      hasExactOneRow: matchingRows.length === 1,
-      revisionNumber: matchingRows.length > 0 ? matchingRows[0].revisionNumber : null,
-      rows: matchingRows
-    };
-  } else {
-    report.tabs.Dashboard_Source = { tabExists: false };
-  }
-
-  // 6. Formatting Invariants
-  report.formatting = {
-    titleBannerTheme: 'Warm Sand / Tan (#F6E3B8)',
-    headerStyle: 'Column A Solid Horizontal + Columns B-AQ 45-Degree Angled with Section Pastels',
-    headersFrozen: subSheet ? subSheet.getFrozenRows() === 2 : false,
-    submissionIndexHiddenOrProtected: true,
-    alternatingRowShadingApplied: true
-  };
-
-  return report;
-}
-
-const ALL_CANONICAL_LABELS = {
-  // Q1 States / UTs
-  state_ap: 'Andhra Pradesh',
-  state_ar: 'Arunachal Pradesh',
-  state_as: 'Assam',
-  state_br: 'Bihar',
-  state_cg: 'Chhattisgarh',
-  state_ch: 'Chandigarh',
-  state_dl: 'Delhi (NCT)',
-  state_ga: 'Goa',
-  state_gj: 'Gujarat',
-  state_hr: 'Haryana',
-  state_hp: 'Himachal Pradesh',
-  state_jk: 'Jammu & Kashmir',
-  state_jh: 'Jharkhand',
-  state_ka: 'Karnataka',
-  state_kl: 'Kerala',
-  state_la: 'Ladakh',
-  state_mp: 'Madhya Pradesh',
-  state_mh: 'Maharashtra',
-  state_mn: 'Manipur',
-  state_ml: 'Meghalaya',
-  state_mz: 'Mizoram',
-  state_nl: 'Nagaland',
-  state_od: 'Odisha',
-  state_py: 'Puducherry',
-  state_pb: 'Punjab',
-  state_rj: 'Rajasthan',
-  state_sk: 'Sikkim',
-  state_tn: 'Tamil Nadu',
-  state_ts: 'Telangana',
-  state_tr: 'Tripura',
-  state_up: 'Uttar Pradesh',
-  state_uk: 'Uttarakhand',
-  state_wb: 'West Bengal',
-  state_an: 'Andaman & Nicobar Islands',
-  state_dn: 'Dadra & Nagar Haveli and Daman & Diu',
-  state_ld: 'Lakshadweep',
-  state_other: 'Other State / UT (Please specify)',
-
-  // Consent
-  agree: 'I agree to voluntarily participate in this survey',
-  decline: 'I do not agree to participate',
-
-  // Q4 Current Role
-  doctor: 'Doctor (SMO/MO)',
-  counsellor: 'ART Counsellor',
-  other: 'Other (Please specify)',
-
-  // Q5 Prevalence
-  very_common: 'Very common (81–100%)',
-  common: 'Common (61–80%)',
-  moderately_common: 'Moderately common (41–60%)',
-  uncommon: 'Uncommon (21–40%)',
-  rare_never: 'Rare/Never (0–20%)',
-  unable_to_estimate: 'Unable to estimate',
-
-  // Q6 Conditions
-  depression: 'Depression',
-  anxiety_panic: 'Anxiety or panic disorders',
-  schizophrenia: 'Schizophrenia',
-  bipolar: 'Bipolar disorder',
-  adhd: 'Attention-deficit/hyperactivity disorder (ADHD)',
-  epilepsy: 'Epilepsy',
-  dementia: "Dementia, including Alzheimer's disease",
-  suicidal_thoughts: 'Suicidal thoughts or self-harm concerns',
-  alcohol_substance_disorders: 'Alcohol and other substance-use disorders',
-  stigma_discrimination: 'HIV-related stigma or discrimination',
-
-  // Q7 Specialised
-  none_of_selected: 'None of the selected concerns require expert/specialised support',
-
-  // Q8 Vulnerable Groups
-  adolescents_young_adults: 'Adolescents and young adults',
-  women: 'Women',
-  men: 'Men',
-  transgender_people: 'Transgender people',
-  msm: 'Men who have sex with men (MSM)',
-  pwid: 'People who inject drugs (PWID)',
-  sex_workers: 'Sex workers',
-  migrants_mobile_populations: 'Migrants or mobile populations',
-  newly_diagnosed_plhiv: 'Newly diagnosed PLHIV',
-  long_term_art_clients: 'Long-term ART clients',
-  clients_treatment_failure: 'Clients experiencing treatment failure',
-  clients_advanced_hiv: 'Clients with advanced HIV disease',
-  pregnant_postpartum_women: 'Pregnant or postpartum women',
-  older_adults_50_plus: 'Older adults (50 years and above)',
-  clients_experiencing_violence: 'Clients experiencing violence',
-
-  // Q9 Care Journey Points
-  at_after_hiv_diagnosis: 'At or immediately after HIV diagnosis',
-  art_initiation_early_phase: 'ART initiation or early phase of ART',
-  routine_long_term_care: 'Routine long-term HIV care',
-  suspected_confirmed_failure: 'Suspected or confirmed treatment failure',
-  advanced_hiv_deterioration: 'Advanced HIV disease or clinical deterioration',
-  pregnancy_postpartum_period: 'Pregnancy or postpartum period',
-  adolescence_transition: 'Adolescence or transition to adult care',
-  status_disclosure_events: 'HIV status disclosure-related events',
-  major_crises: 'Major family, social, or economic crises',
-
-  // Q10 Impact Matrix Columns
-  col_no_impact: 'No impact (1)',
-  col_slight_impact: 'Slight impact (2)',
-  col_moderate_impact: 'Moderate impact (3)',
-  col_major_impact: 'Major impact (4)',
-  col_very_major_impact: 'Very major impact (5)',
-  col_unable_to_assess: 'Unable to assess',
-
-  // Q11 Identification Approaches
-  routine_clinical_enquiry_doctor: 'Routine clinical enquiry by a doctor',
-  assessment_by_art_counsellor: 'Assessment by an ART Counsellor',
-  routine_use_screening_tool: 'Routine use of a structured screening tool',
-  formal_psychiatric_assessment: 'Formal psychiatric or mental health assessment',
-  client_self_report: 'Client self-report or unsolicited disclosure',
-  concerns_when_apparent: 'Concerns are identified only when they become apparent',
-  no_routine_approach: 'No routine or standardised approach is in place',
-
-  // Q12 Screening Tools
-  phq_2: 'PHQ-2',
-  phq_9: 'PHQ-9',
-  gad_2: 'GAD-2',
-  gad_7: 'GAD-7',
-  audit: 'AUDIT',
-  srq_20: 'SRQ-20',
-  ghq: 'GHQ',
-  none: 'None',
-
-  // Q13 Confidence Columns
-  col_not_confident: 'Not at all confident (1)',
-  col_slightly_confident: 'Slightly confident (2)',
-  col_moderately_confident: 'Moderately confident (3)',
-  col_very_confident: 'Very confident (4)',
-  col_extremely_confident: 'Extremely confident (5)',
-  col_not_part_of_role: 'Not part of my role',
-
-  // Q14 Service Adequacy
-  highly_adequate: 'Highly adequate',
-  adequate: 'Adequate',
-  inadequate: 'Inadequate',
-  no_services_available: 'No mental health services available',
-
-  // Q15 Referral Pathways
-  formal_documented_pathway: 'A formal, documented referral pathway is available',
-  informal_ad_hoc_arrangements: 'Informal or ad hoc referral arrangements are used',
-  no_referral_mechanism: 'No referral mechanism is available',
-  dont_know: "Don't know",
-
-  // Q16 Feedback Frequency
-  routinely_received: 'Routinely received',
-  sometimes_received: 'Sometimes received',
-  never_received: 'Never received',
-  not_applicable: 'Not applicable',
-
-  // Q17 & Q18 Referral Destinations
-  dmhp_services: 'District Mental Health Programme (DMHP) services',
-  medical_college_govt_hospital_psychiatry: 'Psychiatry Department at a Medical College or other government hospital',
-  govt_deaddiction_centre: 'Government de-addiction centre or substance-use treatment service',
-  private_psychiatrist_psychologist: 'Private psychiatrist or psychologist',
-  ngo_cbo: 'NGO or Community-Based Organisation (CBO)',
-  tele_mental_health_service: 'Tele-Mental Health Service (for example, Tele-MANAS)',
-  no_referral_available: 'No referral destination is currently available'
-};
-
-/**
- * Helpers for Human-Readable Labels
- */
-function formatSingleLabel(code) {
-  if (!code) return '';
-  if (ALL_CANONICAL_LABELS[code]) return ALL_CANONICAL_LABELS[code];
-  
-  if (typeof code === 'string') {
-    // If it's a district ID like dist_state_mh_mumbai or dist_mumbai
-    if (code.startsWith('dist_')) {
-      const parts = code.replace(/^dist_(state_[a-z]+_)?/, '').split('_');
-      return parts.map(function(p) { return p.charAt(0).toUpperCase() + p.slice(1); }).join(' ');
-    }
-    // If it's a state ID
-    if (code.startsWith('state_') && ALL_CANONICAL_LABELS[code]) {
-      return ALL_CANONICAL_LABELS[code];
-    }
-  }
-  return String(code);
-}
-
-function formatMultiLabel(codes) {
-  if (!codes) return '';
-  if (typeof codes === 'string') {
-    codes = codes.split(/[,;]+/).map(function(s) { return s.trim(); });
-  }
-  if (!Array.isArray(codes)) return String(codes);
-  return codes.map(function(c) { return formatSingleLabel(c); }).filter(Boolean).join('; ');
-}
-
-function formatMatrixColLabel(code) {
-  if (!code) return '';
-  return ALL_CANONICAL_LABELS[code] || code;
-}
-
-function formatConfidenceColLabel(code) {
-  if (!code) return '';
-  return ALL_CANONICAL_LABELS[code] || code;
-}
-
 function createJsonResponse(data, statusCode) {
-  return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(
-    ContentService.MimeType.JSON
-  );
+  return ContentService.createTextOutput(JSON.stringify(data))
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
+/**
+ * OnOpen Menu Handler
+ */
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu('Alliance Field Forms')
-    .addItem('📊 Initialize / Apply Register Theme', 'initializeReportingWorkbook')
-    .addItem('⚡ Install Automatic Sync Trigger', 'installAutoSyncTrigger')
+    .createMenu('🏥 Alliance Field Forms')
+    .addItem('🔄 Reinitialize ARTC_Submissions_v2 Tab', 'initializeReportingWorkbook')
+    .addItem('📊 Refresh Dashboard Source', 'manualRefreshDashboard')
+    .addSeparator()
     .addItem('📧 Send / Compose Deployment Email', 'showEmailComposerDialog')
-    .addItem('🧪 Run Staging Integration Test', 'runStagingIntegrationTest')
     .addToUi();
 }
 
+function manualRefreshDashboard() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const subSheet = ss.getSheetByName(CANONICAL_SUBMISSIONS_TAB) || ss.getSheetByName('ARTC_Submissions');
+  const dashSheet = getOrCreateSheet(ss, 'Dashboard_Source');
+  if (subSheet) {
+    refreshDashboardSource(dashSheet, subSheet);
+    SpreadsheetApp.getUi().alert('✅ Dashboard Source successfully refreshed!');
+  }
+}
+
 /**
- * Open modal dialog in Google Sheets to compose, preview, and send the deployment email.
+ * Open modal dialog in Google Sheets to compose and send the deployment email.
  */
 function showEmailComposerDialog() {
-  const htmlContent = `
+  const htmlTemplate = `
     <!DOCTYPE html>
     <html>
       <head>
         <base target="_top">
-        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
         <style>
-          * { box-sizing: border-box; margin: 0; padding: 0; }
-          body {
-            font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
-            background: #F8FAFC;
-            color: #1E293B;
-            padding: 18px;
-            font-size: 13px;
-          }
-          .card {
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-radius: 12px;
-            padding: 16px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-            margin-bottom: 14px;
-          }
-          .form-group {
-            margin-bottom: 12px;
-          }
-          label {
-            display: block;
-            font-weight: 700;
-            margin-bottom: 4px;
-            color: #0F172A;
-            font-size: 12px;
-          }
-          input, textarea {
-            width: 100%;
-            padding: 9px 12px;
-            border: 1px solid #CBD5E1;
-            border-radius: 8px;
-            font-size: 13px;
-            outline: none;
-            transition: all 0.15s ease;
-            font-family: inherit;
-          }
-          input:focus, textarea:focus {
-            border-color: #0284C7;
-            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
-          }
-          .btn-row {
-            display: flex;
-            gap: 10px;
-            margin-top: 14px;
-          }
-          .btn {
-            flex: 1;
-            padding: 11px 16px;
-            border-radius: 8px;
-            font-weight: 700;
-            font-size: 13px;
-            cursor: pointer;
-            border: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            transition: all 0.15s ease;
-          }
-          .btn-primary {
-            background: #0F766E;
-            color: #FFFFFF;
-          }
-          .btn-primary:hover { background: #115E59; }
-          .btn-secondary {
-            background: #F1F5F9;
-            color: #334155;
-            border: 1px solid #CBD5E1;
-          }
-          .btn-secondary:hover { background: #E2E8F0; }
-          .preview-box {
-            max-height: 240px;
-            overflow-y: auto;
-            border: 1px solid #E2E8F0;
-            border-radius: 8px;
-            padding: 12px;
-            background: #F8FAFC;
-            font-size: 12px;
-            line-height: 1.5;
-          }
-          .badge {
-            display: inline-block;
-            padding: 3px 8px;
-            border-radius: 6px;
-            font-size: 11px;
-            font-weight: 700;
-            background: #E0F2FE;
-            color: #0369A1;
-            margin-bottom: 8px;
-          }
-          #status-msg {
-            margin-top: 10px;
-            font-weight: 600;
-            font-size: 12px;
-          }
+          body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 16px; color: #1E293B; background: #F8FAFC; margin: 0; }
+          .form-group { margin-bottom: 14px; }
+          label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+          input, textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 13px; font-family: inherit; }
+          textarea { height: 75px; resize: vertical; }
+          .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 13px; padding: 10px 18px; border-radius: 6px; cursor: pointer; border: none; text-decoration: none; }
+          .btn-primary { background: #0F766E; color: white; }
+          .btn-secondary { background: #E2E8F0; color: #334155; }
+          .actions { display: flex; gap: 10px; margin-top: 18px; }
+          #statusMessage { margin-top: 12px; font-size: 12px; font-weight: 600; padding: 8px 12px; border-radius: 6px; display: none; }
+          .status-info { background: #E0F2FE; color: #0369A1; display: block !important; }
+          .status-success { background: #DCFCE7; color: #15803D; display: block !important; }
+          .status-error { background: #FEE2E2; color: #B91C1C; display: block !important; }
         </style>
       </head>
       <body>
-        <div class="card">
-          <span class="badge">Alliance India Deployment Communications</span>
-          <h2 style="font-size: 16px; font-weight: 800; color: #0F172A; margin-bottom: 4px;">
-            Alliance Field Forms — Deployment Email
-          </h2>
-          <p style="font-size: 12px; color: #64748B; margin-bottom: 14px;">
-            Send official access and PWA installation instructions with direct CTA buttons to survey enumerators.
-          </p>
-
-          <div class="form-group">
-            <label for="recipients">Recipient Emails (Comma or Newline separated) *</label>
-            <textarea id="recipients" rows="2" placeholder="e.g. enumerator1@example.com, doctor2@example.com"></textarea>
-          </div>
-
-          <div class="form-group">
-            <label for="salutationName">Recipient Name / Salutation</label>
-            <input type="text" id="salutationName" value="Colleagues" placeholder="e.g. Dr. Sharma or Colleagues" />
-          </div>
-
-          <div class="form-group">
-            <label>Subject</label>
-            <input type="text" id="emailSubject" value="Alliance Field Forms Application – Access and Installation" readonly style="background: #F1F5F9;" />
-          </div>
-
-          <div class="btn-row">
-            <button class="btn btn-primary" id="btn-send" onclick="handleSendEmail()">
-              <span>✉️ Send Email Now</span>
-            </button>
-            <button class="btn btn-secondary" onclick="handleCopyHtml()">
-              <span>📋 Copy HTML</span>
-            </button>
-          </div>
-
-          <div id="status-msg"></div>
+        <div class="form-group">
+          <label for="recipients">Recipient Emails (Comma or Newline separated) *</label>
+          <textarea id="recipients" placeholder="dr.sharma@kemhospital.org, counsellor.thane@gmail.com"></textarea>
         </div>
-
+        <div class="form-group">
+          <label for="recipientName">Recipient Name / Salutation</label>
+          <input type="text" id="recipientName" placeholder="Dr. Sharma / ART Medical Officers" value="Colleagues" />
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" id="btn-send" onclick="handleSendEmail()">✉️ Send Email Now</button>
+          <button class="btn btn-secondary" onclick="handleCopyHtml()">📋 Copy HTML</button>
+        </div>
+        <div id="statusMessage"></div>
         <script>
           function handleSendEmail() {
-            const recipients = document.getElementById('recipients').value.trim();
-            const name = document.getElementById('salutationName').value.trim() || 'Colleagues';
-            const statusEl = document.getElementById('status-msg');
-            const sendBtn = document.getElementById('btn-send');
-
-            if (!recipients) {
-              statusEl.style.color = '#DC2626';
+            const recipients = document.getElementById('recipients').value;
+            const name = document.getElementById('recipientName').value;
+            const statusEl = document.getElementById('statusMessage');
+            if (!recipients.trim()) {
+              statusEl.className = 'status-error';
               statusEl.innerText = 'Please enter at least one recipient email address.';
               return;
             }
-
-            statusEl.style.color = '#0284C7';
+            statusEl.className = 'status-info';
             statusEl.innerText = 'Sending email to recipients...';
-            sendBtn.disabled = true;
-
             google.script.run
               .withSuccessHandler(function(res) {
-                sendBtn.disabled = false;
                 if (res.ok) {
-                  statusEl.style.color = '#16A34A';
+                  statusEl.className = 'status-success';
                   statusEl.innerText = '✅ ' + res.message;
-                  document.getElementById('recipients').value = '';
                 } else {
-                  statusEl.style.color = '#DC2626';
-                  statusEl.innerText = '❌ ' + res.message;
+                  statusEl.className = 'status-error';
+                  statusEl.innerText = '❌ Error: ' + res.message;
                 }
               })
               .withFailureHandler(function(err) {
-                sendBtn.disabled = false;
-                statusEl.style.color = '#DC2626';
-                statusEl.innerText = '❌ Error: ' + err.message;
+                statusEl.className = 'status-error';
+                statusEl.innerText = '❌ Failed: ' + err.message;
               })
               .sendDeploymentEmail(recipients, name);
           }
-
           function handleCopyHtml() {
-            const name = document.getElementById('salutationName').value.trim() || 'Colleagues';
-            const statusEl = document.getElementById('status-msg');
-
+            const name = document.getElementById('recipientName').value;
+            const statusEl = document.getElementById('statusMessage');
             google.script.run
-              .withSuccessHandler(function(htmlString) {
-                navigator.clipboard.writeText(htmlString).then(function() {
-                  statusEl.style.color = '#16A34A';
+              .withSuccessHandler(function(htmlContent) {
+                navigator.clipboard.writeText(htmlContent).then(function() {
+                  statusEl.className = 'status-success';
                   statusEl.innerText = '✅ Full HTML email copied to clipboard!';
-                }).catch(function() {
-                  statusEl.style.color = '#0284C7';
-                  statusEl.innerText = 'HTML generated successfully.';
                 });
               })
               .generateDeploymentEmailHtml(name);
@@ -1800,20 +1158,17 @@ function showEmailComposerDialog() {
     </html>
   `;
 
-  const htmlOutput = HtmlService.createHtmlOutput(htmlContent)
-    .setWidth(580)
-    .setHeight(490)
+  const htmlOutput = HtmlService.createHtmlOutput(htmlTemplate)
+    .setWidth(520)
+    .setHeight(360)
     .setTitle('📧 Compose & Send Deployment Email');
 
   SpreadsheetApp.getUi().showModalDialog(htmlOutput, '📧 Alliance Field Forms — Deployment Email');
 }
 
-/**
- * Server-side function to send the deployment update email.
- */
 function sendDeploymentEmail(recipientsInput, recipientName) {
   try {
-    const rawList = recipientsInput.split(/[\n,;]+/);
+    const rawList = String(recipientsInput).split(/[\n,;]+/);
     const validEmails = [];
     for (let i = 0; i < rawList.length; i++) {
       const email = rawList[i].trim();
@@ -1821,25 +1176,20 @@ function sendDeploymentEmail(recipientsInput, recipientName) {
         validEmails.push(email);
       }
     }
-
     if (validEmails.length === 0) {
       return { ok: false, message: 'No valid email addresses provided.' };
     }
-
-    const subject = 'Alliance Field Forms Application – Access and Installation';
     const htmlBody = generateDeploymentEmailHtml(recipientName || 'Colleagues');
     const plainBody = generateDeploymentEmailText(recipientName || 'Colleagues');
-
     for (let i = 0; i < validEmails.length; i++) {
       MailApp.sendEmail({
         to: validEmails[i],
-        subject: subject,
-        body: plainBody,
+        subject: 'Mental Health Assessment among PLHIV – Access Survey',
         htmlBody: htmlBody,
-        name: 'Farid Sayyed (Alliance India)'
+        body: plainBody,
+        name: 'India HIV/AIDS Alliance',
       });
     }
-
     return {
       ok: true,
       message: 'Successfully sent deployment email to ' + validEmails.length + ' recipient(s)!'
@@ -1849,9 +1199,6 @@ function sendDeploymentEmail(recipientsInput, recipientName) {
   }
 }
 
-/**
- * Generate full responsive table-based HTML email template.
- */
 function generateDeploymentEmailHtml(recipientName) {
   const name = recipientName || 'Colleagues';
   return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
@@ -1859,50 +1206,34 @@ function generateDeploymentEmailHtml(recipientName) {
 <head>
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Alliance Field Forms Application – Access and Installation</title>
+  <title>Mental Health Assessment among PLHIV – Access Survey</title>
 </head>
 <body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
   <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#f1f5f9;padding:24px 12px;">
     <tr>
       <td align="center">
-        <!-- Main Card -->
         <table border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width:620px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
-          
-          <!-- Top Header Banner (Light Sky Blue matching reference) -->
           <tr>
             <td style="background-color:#bae6fd;padding:22px 28px;border-bottom:1px solid #7dd3fc;">
-              <table border="0" cellpadding="0" cellspacing="0" width="100%">
-                <tr>
-                  <td>
-                    <h1 style="margin:0 0 4px 0;font-size:20px;font-weight:800;letter-spacing:0.5px;color:#0369a1;text-transform:uppercase;">
-                      Project Deployment Update
-                    </h1>
-                    <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:0.75px;color:#0284c7;text-transform:uppercase;">
-                      Alliance Field Forms — ART Centre Mental Health Assessment
-                    </p>
-                  </td>
-                </tr>
-              </table>
+              <h1 style="margin:0 0 4px 0;font-size:20px;font-weight:800;letter-spacing:0.5px;color:#0369a1;text-transform:uppercase;">
+                Survey Access Notification
+              </h1>
+              <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:0.75px;color:#0284c7;text-transform:uppercase;">
+                Mental Health Assessment among PLHIV — NACO ART Services
+              </p>
             </td>
           </tr>
-
-          <!-- Email Content Body -->
           <tr>
             <td style="padding:28px 28px 20px 28px;">
-              <!-- Salutation -->
               <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;font-weight:bold;color:#0f172a;">
                 Dear ${name},
               </p>
-
-              <!-- Intro Paragraph -->
               <p style="margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#334155;">
                 We invite you to participate in the <strong>Mental Health Assessment among PLHIV</strong> survey for ART Centres.
               </p>
               <p style="margin:0 0 24px 0;font-size:14px;line-height:1.6;color:#334155;">
                 The application supports offline data entry, automatic draft saving, and instant background synchronisation when connected.
               </p>
-
-              <!-- Single Prominent CTA Button: Start Survey -->
               <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:24px 0;">
                 <tr>
                   <td align="center">
@@ -1918,64 +1249,16 @@ function generateDeploymentEmailHtml(recipientName) {
                   </td>
                 </tr>
               </table>
-
-              <!-- Installation Instructions Box -->
-              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:24px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
-                <tr>
-                  <td style="padding:16px 18px;">
-                    <h4 style="margin:0 0 10px 0;font-size:13.5px;font-weight:bold;color:#1e293b;">
-                      &#128242; Quick Installation Tips (Optional):
-                    </h4>
-                    <table border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size:12.5px;color:#334155;line-height:1.6;">
-                      <tr>
-                        <td style="padding-bottom:6px;">
-                          &bull; <strong>Android / Chrome:</strong> Open the link and tap <strong>Install app</strong> from the browser menu (⋮).
-                        </td>
-                      </tr>
-                      <tr>
-                        <td style="padding-bottom:6px;">
-                          &bull; <strong>iPhone / iPad:</strong> Open in Safari, tap <strong>Share</strong>, then tap <strong>Add to Home Screen</strong>.
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          &bull; <strong>Desktop:</strong> Click the <strong>Install</strong> icon in your browser address bar for desktop access.
-                        </td>
-                      </tr>
-                    </table>
-                  </td>
-                </tr>
-              </table>
-
               <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;" />
-
-              <!-- Signature Block -->
-              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size:13px;color:#334155;line-height:1.5;">
-                <tr>
-                  <td>
-                    <p style="margin:0 0 4px 0;font-size:13px;color:#64748b;">Regards,</p>
-                    <p style="margin:0 0 2px 0;font-size:14px;font-weight:bold;color:#0f172a;">
-                      Farid Sayyed <span style="font-size:12px;font-weight:normal;color:#64748b;font-style:italic;">| State Programme Manager</span>
-                    </p>
-                    <p style="margin:0 0 2px 0;">
-                      <a href="mailto:fsayyed@allianceindia.org" style="color:#0284c7;text-decoration:none;font-weight:bold;">fsayyed@allianceindia.org</a>
-                    </p>
-                    <p style="margin:0 0 2px 0;font-size:12px;color:#475569;">
-                      <strong>T</strong> +91-11-4536-7700 (direct) &nbsp;|&nbsp; <strong>M</strong> +91-90-0461-1981
-                    </p>
-                    <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;font-size:12px;color:#64748b;">
-                      <strong style="color:#0f172a;">India HIV/AIDS Alliance</strong><br />
-                      6 Community Centre, Zamrudpur, Kailash Colony Extension, New Delhi 110048<br />
-                      <strong>T</strong> +91-11-4536-7700
-                    </div>
-                  </td>
-                </tr>
-              </table>
-
+              <p style="margin:0 0 4px 0;font-size:13px;color:#64748b;">Regards,</p>
+              <p style="margin:0 0 2px 0;font-size:14px;font-weight:bold;color:#0f172a;">
+                Farid Sayyed <span style="font-size:12px;font-weight:normal;color:#64748b;font-style:italic;">| State Programme Manager</span>
+              </p>
+              <p style="margin:0 0 2px 0;">
+                <a href="mailto:fsayyed@allianceindia.org" style="color:#0284c7;text-decoration:none;font-weight:bold;">fsayyed@allianceindia.org</a>
+              </p>
             </td>
           </tr>
-
-          <!-- Footer Bar -->
           <tr>
             <td style="background-color:#f8fafc;padding:12px 28px;border-top:1px solid #e2e8f0;text-align:center;font-size:11px;color:#94a3b8;">
               Mental Health Assessment among PLHIV &bull; NACO ART Centre Platform &bull; PWA Version 1.0.0
@@ -1989,9 +1272,6 @@ function generateDeploymentEmailHtml(recipientName) {
 </html>`;
 }
 
-/**
- * Generate plain text fallback for email clients without HTML rendering.
- */
 function generateDeploymentEmailText(recipientName) {
   const name = recipientName || 'Colleagues';
   return `Subject: Mental Health Assessment among PLHIV – Access Survey
@@ -2002,15 +1282,8 @@ We invite you to participate in the Mental Health Assessment among PLHIV survey 
 
 The application supports offline data entry, automatic draft saving, and instant background synchronisation when connected.
 
---------------------------------------------------------------------------------
 [ START SURVEY ]
 Link: https://online-survey-of-mental-health-need.vercel.app
---------------------------------------------------------------------------------
-
-QUICK INSTALLATION TIPS (OPTIONAL):
-• Android / Chrome: Open the link and tap "Install app" from the browser menu (⋮).
-• iPhone / iPad: Open in Safari, tap Share, then tap "Add to Home Screen".
-• Desktop: Click the Install icon in your browser address bar.
 
 Regards,
 Farid Sayyed | State Programme Manager
@@ -2022,4 +1295,3 @@ India HIV/AIDS Alliance
 T +91-11-4536-7700
 `;
 }
-

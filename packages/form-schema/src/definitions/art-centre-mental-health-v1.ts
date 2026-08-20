@@ -12,7 +12,7 @@ export const ArtCentreSurveyV1: FormDefinition = {
   version: '1.0.0',
   title: 'Mental Health Assessment among PLHIV',
   description:
-    'Authoritative digital assessment instrument for NACO ART Centre Medical Officers and Counsellors across India.',
+    'Authoritative digital assessment instrument for ART Centre Medical Officers and Counsellors across India.',
   sections: [
     // Consent Section
     {

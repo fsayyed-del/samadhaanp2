@@ -8,7 +8,7 @@ export const healthRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Readiness probe: verifies active database connectivity and query health
-  fastify.get('/health/ready', async (request, reply) => {
+  fastify.get('/health/ready', async (_request, reply) => {
     const dbStatus = await DatabaseClient.checkDatabaseConnectivity();
     if (!dbStatus.ok) {
       reply.status(503);

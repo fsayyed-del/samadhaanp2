@@ -322,10 +322,22 @@ export function SubmissionReceipt({
       </div>
 
       {/* User-Facing Action Buttons */}
-      <div className="flex flex-col sm:flex-row gap-3 pt-2">
-        <Button onClick={onNewSurvey} fullWidth size="lg" className="font-bold shadow-sm">
-          Start New Survey
-        </Button>
+      <div className="flex flex-col sm:flex-row gap-3 pt-2 items-center">
+        <div className="waves-wrapper w-full">
+          <div className="waves-block">
+            <div className="waves wave-1"></div>
+            <div className="waves wave-2"></div>
+            <div className="waves wave-3"></div>
+          </div>
+          <Button
+            onClick={onNewSurvey}
+            fullWidth
+            size="lg"
+            className="relative z-10 font-bold shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 bg-gradient-to-r from-[hsl(168,76%,36%)] to-[hsl(175,84%,32%)] hover:from-[hsl(168,76%,32%)] hover:to-[hsl(175,84%,28%)] text-white border border-[hsl(168,76%,30%)]"
+          >
+            Start New Survey
+          </Button>
+        </div>
         <Button onClick={onGoToSyncCentre} variant="secondary" fullWidth size="lg">
           View Submitted Surveys
         </Button>

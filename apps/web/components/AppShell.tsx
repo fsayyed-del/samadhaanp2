@@ -19,14 +19,11 @@ function NavigationHeader() {
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-[hsl(215,18%,88%)] shadow-xs">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        {/* Brand: Mental Health Assessment among PLHIV */}
-        <Link href="/" className="flex items-center gap-3 focus:outline-hidden group" aria-label="Mental Health Assessment among PLHIV">
+        {/* Brand: ART Centre Survey Platform */}
+        <Link href="/" className="flex items-center gap-3 focus:outline-hidden group" aria-label="ART Centre Survey Platform">
           <div className="flex flex-col">
             <span className="text-sm sm:text-base font-bold text-[hsl(220,15%,15%)] leading-tight tracking-tight">
-              Mental Health Assessment among PLHIV
-            </span>
-            <span className="text-[11px] text-[hsl(215,12%,45%)] font-medium hidden sm:block">
-              NACO ART Centre Survey Platform
+              ART Centre Survey Platform
             </span>
           </div>
         </Link>
