@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && (mkdir -p ../api/apps/web && cp -r .next ../api/apps/web/.next || true)",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",

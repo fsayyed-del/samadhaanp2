@@ -9,7 +9,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "turbo build && cp -r apps/web/.next ./.next && cp -r apps/web/public ./public",
+    "build": "turbo build && (mkdir -p apps/api/apps/web && cp -r apps/web/.next apps/api/apps/web/.next || true) && (cp -r apps/web/.next ./.next || true) && (cp -r apps/web/public ./public || true)",
     "dev": "turbo dev",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
