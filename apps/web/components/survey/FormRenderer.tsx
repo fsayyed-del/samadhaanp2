@@ -140,12 +140,18 @@ export function FormRenderer({
       [questionId]: value,
     };
 
-    // Cascading reset logic for lookups
-    if (questionId === 'q1_state') {
+    // Cascading reset logic for lookups: only reset downstream fields if the value actually changed
+    const updatedOthers = { ...(draft.otherSpecifyValues || {}) };
+    if (questionId === 'q1_state' && value !== draft.answers['q1_state']) {
       delete updatedAnswers['q2_district'];
       delete updatedAnswers['q3_art_centre'];
-    } else if (questionId === 'q2_district') {
+      delete updatedOthers['q1_state'];
+      delete updatedOthers['q2_district'];
+      delete updatedOthers['q3_art_centre'];
+    } else if (questionId === 'q2_district' && value !== draft.answers['q2_district']) {
       delete updatedAnswers['q3_art_centre'];
+      delete updatedOthers['q2_district'];
+      delete updatedOthers['q3_art_centre'];
     }
 
     // Dynamic carry-forward cleanups (Q6 -> Q7)
@@ -159,6 +165,7 @@ export function FormRenderer({
     const updatedDraft: DraftRecord = {
       ...draft,
       answers: updatedAnswers,
+      otherSpecifyValues: updatedOthers,
       currentSectionIndex,
     };
 

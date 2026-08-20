@@ -67,44 +67,36 @@ export function Select({
     );
   }, [options, inputValue]);
 
-  // Click outside listener
+  // Click outside listener: safely close dropdown without re-triggering onChange storms
   React.useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsOpen(false);
-        if (allowCustomInput) {
-          if (inputValue.trim()) {
-            const matched = options.find(
-              (o) => o.name.toLowerCase() === inputValue.trim().toLowerCase() || o.id === inputValue.trim(),
-            );
-            onChange(matched ? matched.name : inputValue.trim());
-          }
-        } else {
-          // Revert back if strict selection
+        if (!allowCustomInput) {
           const matched = options.find((opt) => opt.id === value || opt.name === value);
-          if (matched) {
-            setInputValue(matched.name);
-          } else {
-            setInputValue('');
-            if (value) onChange('');
-          }
+          setInputValue(matched ? matched.name : '');
         }
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [allowCustomInput, inputValue, options, value, onChange]);
+  }, [allowCustomInput, options, value]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const text = e.target.value;
     setInputValue(text);
     setIsOpen(true);
-    onChange(text);
+    const matched = options.find(
+      (o) =>
+        o.name.toLowerCase() === text.trim().toLowerCase() ||
+        o.id.toLowerCase() === text.trim().toLowerCase(),
+    );
+    onChange(matched ? matched.id : text);
   };
 
   const handleSelectOption = (opt: SelectOption) => {
     setInputValue(opt.name);
-    onChange(opt.name);
+    onChange(opt.id || opt.name);
     setIsOpen(false);
   };
 
