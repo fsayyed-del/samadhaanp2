@@ -10,8 +10,8 @@ import { cn } from '@aff/ui';
 function PreviewModeBanner() {
   const isPreview =
     process.env.NEXT_PUBLIC_APP_ENV === 'preview' ||
-    !process.env.NEXT_PUBLIC_API_URL ||
-    process.env.NEXT_PUBLIC_API_URL === '';
+    !process.env.NEXT_PUBLIC_API_BASE_URL ||
+    process.env.NEXT_PUBLIC_API_BASE_URL === '';
 
   if (!isPreview) return null;
 
