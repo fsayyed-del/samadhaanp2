@@ -4,7 +4,10 @@ import { calculateBackoffWithJitter } from './backoff';
 import type { SubmissionQueueItem } from '@aff/form-schema';
 import type { SubmissionResponse } from '@aff/contracts';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  'https://artform.duckdns.org';
 
 export class ClientSyncEngine {
   private static isSyncing = false;

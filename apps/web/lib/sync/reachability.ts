@@ -1,6 +1,9 @@
 import type { SyncHealthResponse } from '@aff/contracts';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  'https://artform.duckdns.org';
 
 export interface ReachabilityResult {
   isReachable: boolean;
