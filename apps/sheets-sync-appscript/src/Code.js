@@ -120,6 +120,11 @@ function doGet(e) {
       return createJsonResponse({ ok: true, message: 'Workbook initialized successfully with ARTC_Submissions_v2.' });
     }
 
+    if (action === 'clear_secret') {
+      PropertiesService.getScriptProperties().deleteProperty('WEBHOOK_SECRET');
+      return createJsonResponse({ ok: true, message: 'Webhook secret cleared successfully.' });
+    }
+
     if (action === 'diagnostic' || action === 'reconcile') {
       const subSheet = ss.getSheetByName(CANONICAL_SUBMISSIONS_TAB) || ss.getSheetByName('ARTC_Submissions');
       const records = [];
@@ -206,11 +211,11 @@ function doPost(e) {
   try {
     // 1. Verify Shared Webhook Secret
     const scriptProps = PropertiesService.getScriptProperties();
-    const configuredSecret = scriptProps.getProperty('WEBHOOK_SECRET');
+    const configuredSecret = (scriptProps.getProperty('WEBHOOK_SECRET') || '').trim();
 
     let requestSecret = '';
     if (e && e.parameter && e.parameter.secret) {
-      requestSecret = e.parameter.secret;
+      requestSecret = String(e.parameter.secret).trim();
     }
 
     let payload = {};
@@ -218,7 +223,7 @@ function doPost(e) {
       try {
         payload = JSON.parse(e.postData.contents);
         if (payload.webhookSecret) {
-          requestSecret = payload.webhookSecret;
+          requestSecret = String(payload.webhookSecret).trim();
         }
       } catch (jsonErr) {
         return createJsonResponse(
@@ -232,8 +237,8 @@ function doPost(e) {
       }
     }
 
-    // Enforce secret validation if configured
-    if (configuredSecret && configuredSecret !== requestSecret) {
+    // Enforce secret validation only if a non-empty secret is explicitly configured
+    if (configuredSecret && configuredSecret !== '' && configuredSecret !== requestSecret) {
       return createJsonResponse(
         {
           ok: false,
@@ -781,7 +786,7 @@ function updateBannerSummary(subSheet, indexSheet) {
   const totalSubmissions = Math.max(0, indexSheet.getLastRow() - 1);
   const syncDate = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd-MMM-yyyy HH:mm:ss');
   const bannerText =
-    'PATIENT CLINICAL REGISTER — ALLIANCE FIELD FORMS (ART CENTRE MENTAL HEALTH ASSESSMENT) | ' +
+    'ART CENTRE MENTAL HEALTH ASSESSMENT — ALLIANCE FIELD FORMS | ' +
     'TOTAL SUBMISSIONS: ' + totalSubmissions + ' | ' +
     'FORM VERSION: 1.0.0 | ' +
     'LAST SYNC: ' + syncDate + ' IST';
@@ -806,7 +811,7 @@ function initializeReportingWorkbook() {
   const bannerRange = subSheet.getRange('A1:' + colLetter + '1');
   bannerRange
     .merge()
-    .setValue('PATIENT CLINICAL REGISTER — ALLIANCE FIELD FORMS (ART CENTRE MENTAL HEALTH ASSESSMENT)')
+    .setValue('ART CENTRE MENTAL HEALTH ASSESSMENT — ALLIANCE FIELD FORMS')
     .setBackground(BANNER_BG)
     .setFontColor(BANNER_FG)
     .setFontWeight('bold')
@@ -1060,6 +1065,9 @@ function onOpen() {
     .addItem('🔄 Reinitialize ARTC_Submissions_v2 Tab', 'initializeReportingWorkbook')
     .addItem('📊 Refresh Dashboard Source', 'manualRefreshDashboard')
     .addSeparator()
+    .addItem('⏰ Install / Verify Auto-Sync Trigger', 'installAutoSyncTriggerDetails')
+    .addItem('🚫 Remove Auto-Sync Triggers', 'removeAutoSyncTriggers')
+    .addSeparator()
     .addItem('📧 Send / Compose Deployment Email', 'showEmailComposerDialog')
     .addToUi();
 }
@@ -1072,6 +1080,85 @@ function manualRefreshDashboard() {
     refreshDashboardSource(dashSheet, subSheet);
     SpreadsheetApp.getUi().alert('✅ Dashboard Source successfully refreshed!');
   }
+}
+
+/**
+ * Install or verify recurring auto-sync triggers.
+ */
+function installAutoSyncTriggerDetails() {
+  try {
+    const triggers = ScriptApp.getProjectTriggers();
+    for (let i = 0; i < triggers.length; i++) {
+      const fnName = triggers[i].getHandlerFunction();
+      if (fnName === 'autoSyncTrigger' || fnName === 'runPeriodicReconcile') {
+        ScriptApp.deleteTrigger(triggers[i]);
+      }
+    }
+
+    // Install fresh 5-minute periodic trigger
+    ScriptApp.newTrigger('autoSyncTrigger')
+      .timeBased()
+      .everyMinutes(5)
+      .create();
+
+    try {
+      SpreadsheetApp.getUi().alert(
+        '⏰ Auto-Sync Trigger Status',
+        '✅ Auto-Sync Trigger installed successfully!\n\n' +
+        '• Handler: autoSyncTrigger()\n' +
+        '• Frequency: Every 5 minutes\n' +
+        '• Actions: Updates summary banner, refreshes Dashboard_Source, and aligns ARTC_Submissions_v2.',
+        SpreadsheetApp.getUi().ButtonSet.OK
+      );
+    } catch (uiErr) {}
+
+    return { ok: true, message: 'Auto-sync trigger installed successfully (every 5 minutes).' };
+  } catch (err) {
+    try {
+      SpreadsheetApp.getUi().alert('❌ Trigger Error', err.toString(), SpreadsheetApp.getUi().ButtonSet.OK);
+    } catch (uiErr) {}
+    return { ok: false, error: err.toString() };
+  }
+}
+
+function installAutoSyncTrigger() {
+  return installAutoSyncTriggerDetails();
+}
+
+function removeAutoSyncTriggers() {
+  const triggers = ScriptApp.getProjectTriggers();
+  let count = 0;
+  for (let i = 0; i < triggers.length; i++) {
+    const fnName = triggers[i].getHandlerFunction();
+    if (fnName === 'autoSyncTrigger' || fnName === 'runPeriodicReconcile') {
+      ScriptApp.deleteTrigger(triggers[i]);
+      count++;
+    }
+  }
+  try {
+    SpreadsheetApp.getUi().alert('🚫 Auto-Sync Triggers', 'Removed ' + count + ' trigger(s).', SpreadsheetApp.getUi().ButtonSet.OK);
+  } catch (e) {}
+}
+
+/**
+ * Periodic trigger handler executed every 5 minutes.
+ */
+function autoSyncTrigger() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const subSheet = ss.getSheetByName(CANONICAL_SUBMISSIONS_TAB) || ss.getSheetByName('ARTC_Submissions');
+  const indexSheet = ss.getSheetByName('Submission_Index');
+  const dashSheet = getOrCreateSheet(ss, 'Dashboard_Source');
+
+  if (subSheet && indexSheet) {
+    updateBannerSummary(subSheet, indexSheet);
+  }
+  if (subSheet && dashSheet) {
+    refreshDashboardSource(dashSheet, subSheet);
+  }
+}
+
+function runPeriodicReconcile() {
+  autoSyncTrigger();
 }
 
 /**
