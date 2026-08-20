@@ -30,14 +30,13 @@ describe('Authoritative ART Centre Mental Health Survey — Verbatim Parity Suit
   });
 
   // T-001B: Consent narrative text
-  it('T-001B: Consent narrative text matches authoritative source document verbatim', () => {
+  it('T-001B: Consent narrative text matches authoritative source document verbatim inside question card', () => {
     const consentSec = ArtCentreSurveyV1.sections.find((s) => s.id === 'section_consent')!;
     const consentQ = consentSec.questions.find((q) => q.id === 'consent')!;
 
     const expectedNarrative =
       'You are invited to participate in this survey, which aims to understand mental health needs, available services, referral systems, and challenges related to integrating mental health care within HIV/ART services. Your participation is voluntary. The information you provide will be used for survey and programme-planning purposes. You may choose not to participate and may stop the survey at any time.';
 
-    expect(consentSec.description).toBe(expectedNarrative);
     expect(consentQ.description).toBe(expectedNarrative);
   });
 

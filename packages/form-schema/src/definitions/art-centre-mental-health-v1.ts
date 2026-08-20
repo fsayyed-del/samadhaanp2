@@ -18,8 +18,6 @@ export const ArtCentreSurveyV1: FormDefinition = {
     {
       id: 'section_consent',
       title: 'Participant Information and Consent',
-      description:
-        'You are invited to participate in this survey, which aims to understand mental health needs, available services, referral systems, and challenges related to integrating mental health care within HIV/ART services. Your participation is voluntary. The information you provide will be used for survey and programme-planning purposes. You may choose not to participate and may stop the survey at any time.',
       questions: [
         {
           id: 'consent',
