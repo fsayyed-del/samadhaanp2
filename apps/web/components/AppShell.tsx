@@ -64,7 +64,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <main className="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 md:p-8">{children}</main>
 
           <footer className="py-4 border-t border-[hsl(215,18%,88%)] text-center text-[11px] text-[hsl(215,12%,50%)]">
-            <p>Mental Health Assessment among PLHIV • NACO ART Centre Platform</p>
+            <p>Mental Health Care for PLHIV - Need Assessment • ART Centre Survey Platform</p>
           </footer>
         </div>
       </AutoSyncProvider>

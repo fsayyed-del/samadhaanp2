@@ -88,10 +88,10 @@ export default function InstallPage() {
               PWA Application
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[hsl(220,15%,12%)] tracking-tight">
-              Install Mental Health Assessment
+              Install Mental Health Care Assessment
             </h1>
             <p className="text-sm text-[hsl(215,12%,40%)] max-w-md mx-auto leading-relaxed">
-              Mental Health Assessment among PLHIV. Works 100% offline with automatic cloud synchronization.
+              Mental Health Care for PLHIV - Need Assessment. Works 100% offline with automatic cloud synchronization.
             </p>
           </div>
 
@@ -229,7 +229,7 @@ export default function InstallPage() {
 
         {/* Assessment Platform Footer */}
         <div className="text-center pt-2 text-xs text-[hsl(215,12%,50%)] space-y-1">
-          <p className="font-semibold text-[hsl(220,15%,35%)]">Mental Health Assessment among PLHIV</p>
+          <p className="font-semibold text-[hsl(220,15%,35%)]">Mental Health Care for PLHIV - Need Assessment</p>
           <p>National ART Centre Survey Platform</p>
         </div>
       </div>

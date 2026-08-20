@@ -1,5 +1,5 @@
 import { db } from '../db/database';
-import { checkApiReachability, getApiBaseUrl } from './reachability';
+import { checkApiReachability } from './reachability';
 import { calculateBackoffWithJitter } from './backoff';
 import { LookupService } from '../lookups/lookup-service';
 import type { SubmissionQueueItem } from '@aff/form-schema';
@@ -97,47 +97,15 @@ export class ClientSyncEngine {
         },
       };
 
-      const apiBase = getApiBaseUrl();
-      let res: Response | null = null;
-
-      // 1. Try external API if configured
-      if (apiBase && apiBase !== '') {
-        try {
-          const endpoint =
-            item.revisionNumber && item.revisionNumber > 1
-              ? `${apiBase}/v1/submissions/${item.submissionId}/revisions`
-              : `${apiBase}/v1/submissions`;
-          res = await fetch(endpoint, {
-            method: item.revisionNumber && item.revisionNumber > 1 ? 'PUT' : 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Idempotency-Key': item.idempotencyKey,
-            },
-            body: JSON.stringify(payload),
-          });
-        } catch {
-          res = null;
-        }
-      }
-
-      // 2. If no external API configured or external attempt failed, use same-origin serverless route
-      if (!res || !res.ok) {
-        try {
-          const sameOriginRes = await fetch('/v1/submissions', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Idempotency-Key': item.idempotencyKey,
-            },
-            body: JSON.stringify(payload),
-          });
-          if (sameOriginRes.ok || !res) {
-            res = sameOriginRes;
-          }
-        } catch {
-          // Both failed; error handling continues below
-        }
-      }
+      // Authoritative same-origin serverless submission endpoint
+      const res = await fetch('/v1/submissions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': item.idempotencyKey,
+        },
+        body: JSON.stringify(payload),
+      });
 
       if (!res) {
         throw new Error('Unable to establish network connection with server.');

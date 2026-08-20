@@ -3,14 +3,14 @@ import { AppShell } from '../components/AppShell';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Mental Health Assessment among PLHIV',
+  title: 'Mental Health Care for PLHIV - Need Assessment',
   description:
     'Secure, mobile-first, offline-first Progressive Web Application for mental health needs assessment in ART services.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Mental Health Assessment',
+    title: 'Mental Health Care for PLHIV',
   },
 };
 

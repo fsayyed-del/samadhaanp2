@@ -6,13 +6,13 @@ import type { SyncHealthResponse } from '@aff/contracts';
 export function getApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
     const saved = localStorage.getItem('aff_api_endpoint');
+    if (saved && (saved.includes('tb-engine') || saved.includes('localhost:3001'))) {
+      localStorage.removeItem('aff_api_endpoint');
+      return '';
+    }
     if (saved && saved.trim()) {
       return saved.trim().replace(/\/+$/, '');
     }
-  }
-  const envUrl = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL;
-  if (envUrl && envUrl.trim()) {
-    return envUrl.trim().replace(/\/+$/, '');
   }
   return '';
 }

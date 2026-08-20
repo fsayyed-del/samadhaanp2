@@ -10,7 +10,7 @@ import type { FormDefinition } from '../types';
 export const ArtCentreSurveyV1: FormDefinition = {
   formId: 'art-centre-mental-health',
   version: '1.0.0',
-  title: 'Mental Health Assessment among PLHIV',
+  title: 'Mental Health Care for PLHIV - Need Assessment',
   description:
     'Authoritative digital assessment instrument for ART Centre Medical Officers and Counsellors across India.',
   sections: [

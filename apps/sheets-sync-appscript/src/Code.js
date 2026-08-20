@@ -1271,7 +1271,7 @@ function sendDeploymentEmail(recipientsInput, recipientName) {
     for (let i = 0; i < validEmails.length; i++) {
       MailApp.sendEmail({
         to: validEmails[i],
-        subject: 'Mental Health Assessment among PLHIV – Access Survey',
+        subject: 'Mental Health Care for PLHIV - Need Assessment – Access Survey',
         htmlBody: htmlBody,
         body: plainBody,
         name: 'India HIV/AIDS Alliance',
@@ -1293,7 +1293,7 @@ function generateDeploymentEmailHtml(recipientName) {
 <head>
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mental Health Assessment among PLHIV – Access Survey</title>
+  <title>Mental Health Care for PLHIV - Need Assessment – Access Survey</title>
 </head>
 <body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
   <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#f1f5f9;padding:24px 12px;">
@@ -1306,7 +1306,7 @@ function generateDeploymentEmailHtml(recipientName) {
                 Survey Access Notification
               </h1>
               <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:0.75px;color:#0284c7;text-transform:uppercase;">
-                Mental Health Assessment among PLHIV — NACO ART Services
+                Mental Health Care for PLHIV - Need Assessment — ART Services
               </p>
             </td>
           </tr>
@@ -1316,7 +1316,7 @@ function generateDeploymentEmailHtml(recipientName) {
                 Dear ${name},
               </p>
               <p style="margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#334155;">
-                We invite you to participate in the <strong>Mental Health Assessment among PLHIV</strong> survey for ART Centres.
+                We invite you to participate in the <strong>Mental Health Care for PLHIV - Need Assessment</strong> survey for ART Centres.
               </p>
               <p style="margin:0 0 24px 0;font-size:14px;line-height:1.6;color:#334155;">
                 The application supports offline data entry, automatic draft saving, and instant background synchronisation when connected.
@@ -1348,7 +1348,7 @@ function generateDeploymentEmailHtml(recipientName) {
           </tr>
           <tr>
             <td style="background-color:#f8fafc;padding:12px 28px;border-top:1px solid #e2e8f0;text-align:center;font-size:11px;color:#94a3b8;">
-              Mental Health Assessment among PLHIV &bull; NACO ART Centre Platform &bull; PWA Version 1.0.0
+              Mental Health Care for PLHIV - Need Assessment &bull; ART Centre Platform &bull; PWA Version 1.0.0
             </td>
           </tr>
         </table>
@@ -1361,11 +1361,11 @@ function generateDeploymentEmailHtml(recipientName) {
 
 function generateDeploymentEmailText(recipientName) {
   const name = recipientName || 'Colleagues';
-  return `Subject: Mental Health Assessment among PLHIV – Access Survey
+  return `Subject: Mental Health Care for PLHIV - Need Assessment – Access Survey
 
 Dear ${name},
 
-We invite you to participate in the Mental Health Assessment among PLHIV survey for ART Centres.
+We invite you to participate in the Mental Health Care for PLHIV - Need Assessment survey for ART Centres.
 
 The application supports offline data entry, automatic draft saving, and instant background synchronisation when connected.
 
