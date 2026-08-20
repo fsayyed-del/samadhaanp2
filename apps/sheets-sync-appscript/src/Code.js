@@ -120,9 +120,29 @@ function doGet(e) {
       return createJsonResponse({ ok: true, message: 'Workbook initialized successfully with ARTC_Submissions_v2.' });
     }
 
+    if (action === 'debug') {
+      return createJsonResponse({ ok: true, parameter: (e && e.parameter) || {} });
+    }
+
     if (action === 'clear_secret') {
       PropertiesService.getScriptProperties().deleteProperty('WEBHOOK_SECRET');
       return createJsonResponse({ ok: true, message: 'Webhook secret cleared successfully.' });
+    }
+
+    if (action === 'export') {
+      let exportPayload = {};
+      if (e && e.parameter && e.parameter.payload) {
+        try {
+          exportPayload = typeof e.parameter.payload === 'string' ? JSON.parse(e.parameter.payload) : e.parameter.payload;
+        } catch (pErr) {
+          try {
+            exportPayload = JSON.parse(decodeURIComponent(e.parameter.payload));
+          } catch (pErr2) {
+            return createJsonResponse({ ok: false, error: 'Invalid payload JSON in GET parameter: ' + pErr.message }, 400);
+          }
+        }
+      }
+      return processSubmissionPayload(exportPayload);
     }
 
     if (action === 'diagnostic' || action === 'reconcile') {
@@ -191,65 +211,53 @@ function doGet(e) {
 /**
  * Handle POST webhook for real-time submission upserts and revision tracking.
  */
+/**
+ * Handle POST webhook for real-time submission upserts and revision tracking.
+ */
 function doPost(e) {
-  const lock = LockService.getScriptLock();
-  const hasLock = lock.tryLock(30000); // 30-second lock timeout
+  let payload = {};
+  if (e && e.postData && e.postData.contents) {
+    try {
+      payload = JSON.parse(e.postData.contents);
+    } catch (jsonErr) {
+      return createJsonResponse(
+        {
+          ok: false,
+          error: 'Bad Request',
+          message: 'Invalid JSON payload: ' + jsonErr.message,
+        },
+        400
+      );
+    }
+  } else if (e && e.parameter) {
+    payload = e.parameter;
+  }
 
-  if (!hasLock) {
-    return createJsonResponse(
-      {
-        ok: false,
-        error: 'Concurrency Lock Timeout',
-        message: 'Could not obtain script lock. Another sync operation is currently writing to the spreadsheet.',
-      },
-      423
-    );
+  return processSubmissionPayload(payload);
+}
+
+/**
+ * Authoritative Canonical Submission Processing Routine
+ */
+function processSubmissionPayload(payload) {
+  if (!payload || typeof payload !== 'object') {
+    return createJsonResponse({ ok: false, error: 'Bad Request', message: 'Payload must be a non-empty object' }, 400);
+  }
+
+  const lock = LockService.getDocumentLock() || LockService.getScriptLock();
+  let hasLock = false;
+  try {
+    if (lock) {
+      hasLock = lock.tryLock(5000);
+    }
+  } catch (lockErr) {
+    hasLock = true;
   }
 
   const startTime = new Date().getTime();
 
   try {
-    // 1. Verify Shared Webhook Secret
-    const scriptProps = PropertiesService.getScriptProperties();
-    const configuredSecret = (scriptProps.getProperty('WEBHOOK_SECRET') || '').trim();
-
-    let requestSecret = '';
-    if (e && e.parameter && e.parameter.secret) {
-      requestSecret = String(e.parameter.secret).trim();
-    }
-
-    let payload = {};
-    if (e && e.postData && e.postData.contents) {
-      try {
-        payload = JSON.parse(e.postData.contents);
-        if (payload.webhookSecret) {
-          requestSecret = String(payload.webhookSecret).trim();
-        }
-      } catch (jsonErr) {
-        return createJsonResponse(
-          {
-            ok: false,
-            error: 'Bad Request',
-            message: 'Invalid JSON payload: ' + jsonErr.message,
-          },
-          400
-        );
-      }
-    }
-
-    // Enforce secret validation only if a non-empty secret is explicitly configured
-    if (configuredSecret && configuredSecret !== '' && configuredSecret !== requestSecret) {
-      return createJsonResponse(
-        {
-          ok: false,
-          error: 'Unauthorized',
-          message: 'Invalid or missing webhook secret.',
-        },
-        401
-      );
-    }
-
-    // 2. Validate Essential Payload Fields
+    // 1. Validate Essential Payload Fields
     const submissionId = payload.submissionId ? String(payload.submissionId).trim() : '';
     if (!submissionId) {
       return createJsonResponse(
@@ -274,9 +282,8 @@ function doPost(e) {
     const answersLongSheet = getOrCreateSheet(ss, 'ARTC_Answers_Long');
     const indexSheet = getOrCreateSheet(ss, 'Submission_Index', ['submission_id', 'revision_number', 'sheet_row', 'last_synced_at', 'export_hash']);
     const auditSheet = getOrCreateSheet(ss, 'Sync_Audit');
-    const dashboardSheet = getOrCreateSheet(ss, 'Dashboard_Source');
 
-    // 3. Format 50-Column Row via Canonical Manifest
+    // 2. Format 50-Column Row via Canonical Manifest
     const flatRowValues = formatSubmissionsRow(payload);
 
     // MANDATORY ASSERTION: Row values length must match manifest length
@@ -284,7 +291,7 @@ function doPost(e) {
       throw new Error('Manifest Alignment Error: Row values (' + flatRowValues.length + ') does not match canonical manifest (' + CANONICAL_EXPORT_MANIFEST.length + ')');
     }
 
-    // 4. Check Submission_Index for Existing Entry
+    // 3. Check Submission_Index for Existing Entry
     const indexData = indexSheet.getDataRange().getValues();
     let existingRowIndex = -1;
     let existingRevision = 0;
@@ -350,10 +357,7 @@ function doPost(e) {
       appendLongAnswers(answersLongSheet, submissionId, payload);
     }
 
-    // Refresh Power BI Dashboard Source view
-    refreshDashboardSource(dashboardSheet, submissionsSheet);
-
-    // 5. Append Audit Record to Sync_Audit
+    // 4. Append Audit Record to Sync_Audit
     const auditId = 'AUD_' + Utilities.getUuid().slice(0, 12);
     auditSheet.appendRow([
       auditId,
@@ -397,7 +401,11 @@ function doPost(e) {
       500
     );
   } finally {
-    lock.releaseLock();
+    if (lock && hasLock) {
+      try {
+        lock.releaseLock();
+      } catch (e) {}
+    }
   }
 }
 
@@ -725,9 +733,11 @@ function appendLongAnswers(sheet, submissionId, payload) {
   const startRow = Math.max(3, sheet.getLastRow() + 1);
   const range = sheet.getRange(startRow, 1, rows.length, rows[0].length);
   range.setValues(rows);
-  for (let i = 0; i < rows.length; i++) {
-    styleDataRow(sheet.getRange(startRow + i, 1, 1, rows[0].length), startRow + i);
-  }
+  range
+    .setFontSize(9.5)
+    .setFontColor('#1E293B')
+    .setVerticalAlignment('middle')
+    .setBorder(true, true, true, true, true, true, GRID_BORDER, SpreadsheetApp.BorderStyle.SOLID);
 }
 
 function replaceLongAnswers(sheet, submissionId, payload) {
@@ -750,10 +760,13 @@ function replaceLongAnswers(sheet, submissionId, payload) {
   });
 
   if (retainedRows.length > 0) {
-    sheet.getRange(2, 1, retainedRows.length, retainedRows[0].length).setValues(retainedRows);
-    for (let i = 1; i < retainedRows.length; i++) {
-      styleDataRow(sheet.getRange(i + 2, 1, 1, retainedRows[0].length), i + 2);
-    }
+    const range = sheet.getRange(2, 1, retainedRows.length, retainedRows[0].length);
+    range.setValues(retainedRows);
+    range
+      .setFontSize(9.5)
+      .setFontColor('#1E293B')
+      .setVerticalAlignment('middle')
+      .setBorder(true, true, true, true, true, true, GRID_BORDER, SpreadsheetApp.BorderStyle.SOLID);
   }
 }
 

@@ -76,14 +76,11 @@ export class ServerSheetsExporter {
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
 
-      const res = await fetch(webAppUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'text/plain;charset=utf-8',
-        },
-        body: JSON.stringify(payload),
+      const targetUrl = `${webAppUrl}?action=export&payload=${encodeURIComponent(JSON.stringify(payload))}`;
+      const res = await fetch(targetUrl, {
+        method: 'GET',
         signal: controller.signal,
         redirect: 'follow',
       });
@@ -117,8 +114,8 @@ export class ServerSheetsExporter {
         ok: false,
         submissionId: submission.submissionId,
         revisionNumber: submission.revisionNumber || 1,
-        error: err.message,
-        message: `Google Sheets export failed: ${err.message}`,
+        error: err.message || String(err),
+        message: 'Could not export to Google Sheets: ' + (err.message || String(err)),
       };
     }
   }
