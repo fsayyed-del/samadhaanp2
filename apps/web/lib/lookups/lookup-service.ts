@@ -133,9 +133,13 @@ export class LookupService {
     const dataset = await this.getDataset();
     const query = districtId.trim().toLowerCase();
 
-    // Match district by id or name
+    // Match district by id, name, or suffix
     const matchedDistrict = dataset.districts.find(
-      (d) => d.id.toLowerCase() === query || d.name.toLowerCase() === query,
+      (d) =>
+        d.id.toLowerCase() === query ||
+        d.name.toLowerCase() === query ||
+        d.id.toLowerCase().endsWith(`_${query}`) ||
+        query.endsWith(`_${d.id.toLowerCase()}`),
     );
     const targetDistrictId = matchedDistrict ? matchedDistrict.id : districtId;
 
@@ -143,7 +147,7 @@ export class LookupService {
       return [
         {
           id: 'artc_other',
-          name: 'Other ART Centre (Please specify)',
+          name: 'Other / Not Listed ART Centre (Please specify)',
           stateId: matchedDistrict?.stateId || '',
           stateName: '',
           districtId: targetDistrictId,
@@ -155,18 +159,23 @@ export class LookupService {
     }
 
     let centres = dataset.artCentres.filter(
-      (c) => c.districtId.toLowerCase() === targetDistrictId.toLowerCase() && c.active !== false,
+      (c) =>
+        (c.districtId.toLowerCase() === targetDistrictId.toLowerCase() ||
+          (matchedDistrict && c.districtId.toLowerCase() === matchedDistrict.id.toLowerCase()) ||
+          c.districtName.toLowerCase().includes(query) ||
+          query.includes(c.districtName.toLowerCase())) &&
+        c.active !== false,
     );
 
-    // Always ensure an "Other ART Centre" option exists
-    const hasOther = centres.some((c) => c.id.includes('other'));
+    // Always ensure an "Other / Not Listed ART Centre" option exists
+    const hasOther = centres.some((c) => c.id.includes('other') || c.id.includes('not_listed'));
     if (!hasOther) {
       const distName = matchedDistrict ? matchedDistrict.name : 'District';
       centres = [
         ...centres,
         {
           id: `artc_other_${targetDistrictId}`,
-          name: `Other ART Centre in ${distName} (Please specify)`,
+          name: `Other / Not Listed ART Centre in ${distName} (Please specify)`,
           stateId: matchedDistrict?.stateId || '',
           stateName: '',
           districtId: targetDistrictId,

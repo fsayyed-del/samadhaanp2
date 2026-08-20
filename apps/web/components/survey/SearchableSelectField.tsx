@@ -32,6 +32,9 @@ export function SearchableSelectField({
   const isOtherSelected =
     Boolean(value) &&
     (value?.toLowerCase().includes('other') ||
+      value?.toLowerCase().includes('not_listed') ||
+      value?.toLowerCase().includes('not listed') ||
+      value?.toLowerCase().includes('please specify') ||
       value === 'state_other' ||
       value === 'dist_other' ||
       value?.startsWith('dist_other_') ||
