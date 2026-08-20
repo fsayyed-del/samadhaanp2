@@ -88,7 +88,8 @@ export class ClientSyncEngine {
       };
 
       const apiBase = getApiBaseUrl();
-      const res = await fetch(`${apiBase}/v1/submissions`, {
+      const endpoint = apiBase ? `${apiBase}/v1/submissions` : '/v1/submissions';
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

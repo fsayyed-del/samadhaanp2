@@ -5,12 +5,12 @@ import type { SyncHealthResponse } from '@aff/contracts';
  * Priority:
  * 1. User-customized URL in localStorage ('aff_api_endpoint')
  * 2. NEXT_PUBLIC_API_BASE_URL / NEXT_PUBLIC_API_URL
- * 3. Default production fallback ('https://tb-engine.allianceindia.org')
+ * 3. Empty string (Relative same-origin Next.js serverless API routes)
  */
 export function getApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
     const saved = localStorage.getItem('aff_api_endpoint');
-    if (saved && saved.trim()) {
+    if (saved !== null) {
       return saved.trim().replace(/\/+$/, '');
     }
   }
@@ -18,7 +18,8 @@ export function getApiBaseUrl(): string {
   if (envUrl && envUrl.trim()) {
     return envUrl.trim().replace(/\/+$/, '');
   }
-  return 'https://tb-engine.allianceindia.org';
+  // Default to same-origin relative API route handlers
+  return '';
 }
 
 export interface ReachabilityResult {
@@ -31,21 +32,19 @@ export interface ReachabilityResult {
  * Actively checks whether the authoritative API server is reachable.
  */
 export async function checkApiReachability(timeoutMs = 5000): Promise<ReachabilityResult> {
-  const apiBase = getApiBaseUrl();
-  if (!apiBase) {
-    return { isReachable: false, error: 'No backend API URL configured' };
-  }
-
   // Quick pre-check
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return { isReachable: false, error: 'Device is in offline mode' };
   }
 
+  const apiBase = getApiBaseUrl();
+  const endpoint = apiBase ? `${apiBase}/v1/sync/health` : '/v1/sync/health';
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetch(`${apiBase}/v1/sync/health`, {
+    const res = await fetch(endpoint, {
       method: 'GET',
       headers: {
         Accept: 'application/json',
