@@ -1,0 +1,237 @@
+'use client';
+
+import * as React from 'react';
+import { Card, Button, Badge } from '@aff/ui';
+import { SubmissionService } from '../../lib/sync/submission-service';
+import { ClientSyncEngine } from '../../lib/sync/sync-engine';
+import { checkApiReachability } from '../../lib/sync/reachability';
+import type { SubmissionQueueItem } from '@aff/form-schema';
+
+export function SyncCentre() {
+  const [items, setItems] = React.useState<SubmissionQueueItem[]>([]);
+  const [isSyncing, setIsSyncing] = React.useState<boolean>(false);
+  const [isReachable, setIsReachable] = React.useState<boolean>(true);
+  const [lastCheckTime, setLastCheckTime] = React.useState<string>('');
+  const [expandedId, setExpandedId] = React.useState<string | null>(null);
+
+  const loadQueue = React.useCallback(async () => {
+    try {
+      const q = await SubmissionService.listQueue();
+      setItems(q);
+      const reachability = await checkApiReachability();
+      setIsReachable(reachability.isReachable);
+      setLastCheckTime(new Date().toLocaleTimeString());
+    } catch (err) {
+      console.error('[SyncCentre] Error loading queue:', err);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    loadQueue();
+    const interval = setInterval(loadQueue, 10000);
+    return () => clearInterval(interval);
+  }, [loadQueue]);
+
+  const handleSyncAll = async () => {
+    setIsSyncing(true);
+    try {
+      await ClientSyncEngine.processQueue();
+      await loadQueue();
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleRetrySingle = async (item: SubmissionQueueItem) => {
+    setIsSyncing(true);
+    try {
+      await ClientSyncEngine.syncSingleItem(item);
+      await loadQueue();
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const pendingCount = items.filter(
+    (i) => i.status === 'ready_to_sync' || i.status === 'failed_retryable',
+  ).length;
+  const syncedCount = items.filter((i) => i.status === 'synced').length;
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-200">
+      {/* Header & Status Card */}
+      <Card className="p-6 bg-white border border-[hsl(215,18%,82%)] shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[hsl(215,18%,90%)] pb-4">
+          <div>
+            <h2 className="text-lg font-bold text-[hsl(220,15%,15%)] flex items-center gap-2">
+              <svg className="w-5 h-5 text-[hsl(210,80%,45%)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              Synchronization Centre
+            </h2>
+            <p className="text-xs text-[hsl(215,12%,40%)] mt-0.5">
+              Manage outbox records and view transmission status to PostgreSQL and Google Sheets.
+            </p>
+          </div>
+
+          <Button
+            onClick={handleSyncAll}
+            disabled={isSyncing || pendingCount === 0 || !isReachable}
+            size="default"
+            className="font-bold px-6 shadow-sm flex-shrink-0"
+          >
+            {isSyncing ? (
+              <span className="flex items-center gap-2">
+                <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+                Syncing Outbox...
+              </span>
+            ) : (
+              `Sync All Pending (${pendingCount})`
+            )}
+          </Button>
+        </div>
+
+        {/* Server Reachability Status */}
+        <div className="flex items-center justify-between text-xs px-3.5 py-2.5 rounded-lg bg-[hsl(215,20%,97%)] border border-[hsl(215,18%,88%)]">
+          <div className="flex items-center gap-2">
+            <span
+              className={`w-2.5 h-2.5 rounded-full ${
+                isReachable ? 'bg-[hsl(145,65%,45%)]' : 'bg-[hsl(0,72%,48%)]'
+              }`}
+            />
+            <span className="font-semibold text-[hsl(220,15%,20%)]">
+              API Connection: {isReachable ? 'Online & Reachable' : 'Offline / Unreachable'}
+            </span>
+          </div>
+          {lastCheckTime && (
+            <span className="text-[11px] text-[hsl(215,12%,50%)]">
+              Checked at {lastCheckTime}
+            </span>
+          )}
+        </div>
+      </Card>
+
+      {/* Outbox Items List */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-bold text-[hsl(220,15%,20%)]">
+            Device Submissions ({items.length})
+          </h3>
+          <span className="text-xs text-[hsl(215,12%,45%)] font-medium">
+            {syncedCount} Synced • {pendingCount} Pending
+          </span>
+        </div>
+
+        {items.length === 0 ? (
+          <div className="p-8 rounded-xl border border-dashed border-[hsl(215,18%,85%)] text-center space-y-1 bg-white">
+            <p className="text-xs font-semibold text-[hsl(220,15%,25%)]">No survey submissions yet</p>
+            <p className="text-[11px] text-[hsl(215,12%,50%)]">
+              Submissions will appear here with transparent sync states as surveys are completed.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {items.map((item) => {
+              const isExpanded = expandedId === item.localId;
+              const isSynced = item.status === 'synced';
+              const isRetryable = item.status === 'failed_retryable';
+              const isAttention = item.status === 'failed_requires_attention';
+
+              return (
+                <Card
+                  key={item.localId}
+                  className="p-4 sm:p-5 border-[hsl(215,18%,85%)] hover:border-[hsl(215,18%,75%)] transition-colors shadow-xs space-y-3"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge status={item.status}>
+                          {isSynced
+                            ? 'Synced successfully'
+                            : isRetryable
+                              ? 'Could not sync yet'
+                              : isAttention
+                                ? 'Needs attention'
+                                : 'Ready to sync'}
+                        </Badge>
+                        <span className="text-xs font-mono text-[hsl(220,15%,35%)] font-semibold truncate max-w-[200px]">
+                          ID: {item.submissionId.slice(0, 8)}...
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[hsl(215,12%,45%)]">
+                        Saved: {new Date(item.createdAt).toLocaleString()} • Retries: {item.retryCount}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {!isSynced && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleRetrySingle(item)}
+                          disabled={isSyncing || !isReachable}
+                          className="text-xs h-8 px-3"
+                        >
+                          Retry Sync
+                        </Button>
+                      )}
+
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setExpandedId(isExpanded ? null : item.localId)}
+                        className="text-xs h-8 px-2.5"
+                      >
+                        {isExpanded ? 'Hide Details' : 'Details'}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Diagnostic details */}
+                  {isExpanded && (
+                    <div className="p-3.5 rounded-lg bg-[hsl(215,20%,97%)] border border-[hsl(215,18%,88%)] text-xs space-y-2 pt-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                        <div>
+                          <span className="font-semibold text-[hsl(215,12%,45%)] block">
+                            Full Submission UUID:
+                          </span>
+                          <span className="font-mono text-[hsl(220,15%,20%)] break-all select-all font-medium">
+                            {item.submissionId}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="font-semibold text-[hsl(215,12%,45%)] block">
+                            Idempotency Key:
+                          </span>
+                          <span className="font-mono text-[hsl(220,15%,20%)] break-all select-all font-medium">
+                            {item.idempotencyKey}
+                          </span>
+                        </div>
+                      </div>
+
+                      {item.lastSafeErrorMessage && (
+                        <div className="p-2.5 rounded bg-[hsl(38,90%,96%)] border border-[hsl(38,80%,80%)] text-[hsl(38,90%,25%)]">
+                          <span className="font-bold block">Status Note:</span>
+                          <span>{item.lastSafeErrorMessage}</span>
+                        </div>
+                      )}
+
+                      {item.serverAcceptedAt && (
+                        <div className="text-[11px] text-[hsl(145,65%,28%)] font-semibold">
+                          Server Confirmed Acceptance: {new Date(item.serverAcceptedAt).toLocaleString()}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

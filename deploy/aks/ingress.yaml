@@ -1,0 +1,56 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aff-api-ingress
+  namespace: alliance-forms
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/proxy-body-size: '10m'
+    nginx.ingress.kubernetes.io/cors-allow-origin: 'https://alliance-forms.vercel.app'
+spec:
+  tls:
+    - hosts:
+        - api.alliance-forms.org
+      secretName: aff-api-tls
+  rules:
+    - host: api.alliance-forms.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aff-api-service
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aff-network-policy
+  namespace: alliance-forms
+spec:
+  podSelector:
+    matchLabels:
+      app: aff-api
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 3001
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 5432 # Internal PostgreSQL Server
+        - protocol: TCP
+          port: 443  # HTTPS / Cloud APIs

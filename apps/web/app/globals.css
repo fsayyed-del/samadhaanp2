@@ -1,0 +1,73 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Foundation */
+    --background: 40 20% 98%;
+    --foreground: 220 15% 15%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 220 15% 15%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 15% 15%;
+
+    /* Clinical Blue */
+    --primary: 210 80% 45%;
+    --primary-hover: 210 80% 38%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Neutrals */
+    --secondary: 215 20% 93%;
+    --secondary-foreground: 220 15% 20%;
+
+    --muted: 215 16% 90%;
+    --muted-foreground: 215 12% 40%;
+
+    --accent: 210 30% 94%;
+    --accent-foreground: 210 80% 40%;
+
+    /* Semantic Alerts */
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 0 0% 100%;
+
+    --warning: 38 92% 45%;
+    --warning-foreground: 0 0% 100%;
+
+    --success: 145 65% 38%;
+    --success-foreground: 0 0% 100%;
+
+    /* Structure */
+    --border: 215 18% 85%;
+    --input: 215 18% 85%;
+    --ring: 210 80% 45%;
+
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+}
+
+/* Custom utility for touch targets */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}

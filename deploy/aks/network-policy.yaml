@@ -1,0 +1,40 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aff-network-policy
+  namespace: alliance-forms
+spec:
+  podSelector:
+    matchLabels:
+      app: aff-api
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 3001
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: aff-postgres
+      ports:
+        - protocol: TCP
+          port: 5432 # Internal PostgreSQL StatefulSet
+    - to:
+        - ipBlock:
+            cidr: 10.0.0.0/8 # Azure VNet Private Endpoint for PostgreSQL Flexible Server
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 443 # HTTPS for Microsoft Entra ID JWKS & Google APIs

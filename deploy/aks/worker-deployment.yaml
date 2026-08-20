@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aff-worker
+  namespace: alliance-forms
+  labels:
+    app.kubernetes.io/name: aff-worker
+    app.kubernetes.io/part-of: alliance-field-forms
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: aff-worker
+  template:
+    metadata:
+      labels:
+        app: aff-worker
+    spec:
+      containers:
+        - name: worker
+          image: myregistry.azurecr.io/aff-worker:1.0.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: API_URL
+              value: 'http://aff-api-service.alliance-forms.svc.cluster.local'
+            - name: NODE_ENV
+              value: 'production'
+            - name: GOOGLE_SHEETS_SPREADSHEET_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aff-secrets
+                  key: google-sheets-id
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi

@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.bun/
+
+# Build outputs
+dist/
+.next/
+.turbo/
+out/
+*.tsbuildinfo
+
+# Environment variables - NEVER commit real env files
+.env
+.env.*
+!.env.example
+
+# Vercel CLI
+.vercel/
+
+# Certificates, Keys and Secrets
+*.pem
+*.key
+*.p12
+*service-account*.json
+credentials*.json
+
+# Backups and local database dumps
+backups/
+*.sql.gz
+*.sql.tar
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Test coverage & logs
+coverage/
+*.log
+npm-debug.log*
+pnpm-debug.log*

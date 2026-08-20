@@ -1,0 +1,37 @@
+import type { Metadata, Viewport } from 'next';
+import { AppShell } from '../components/AppShell';
+import './globals.css';
+
+export const metadata: Metadata = {
+  title: 'Alliance Field Forms — ART Centre Survey Platform',
+  description:
+    'Secure, mobile-first, offline-first Progressive Web Application for structured programme surveys in ART services.',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Alliance Field Forms',
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#1772cf',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <head>
+        <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+      </head>
+      <body>
+        <AppShell>{children}</AppShell>
+      </body>
+    </html>
+  );
+}

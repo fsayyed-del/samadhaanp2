@@ -1,0 +1,113 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aff-api
+  namespace: alliance-forms
+  labels:
+    app.kubernetes.io/name: aff-api
+    app.kubernetes.io/part-of: alliance-field-forms
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: aff-api
+  template:
+    metadata:
+      labels:
+        app: aff-api
+    spec:
+      containers:
+        - name: api
+          image: myregistry.azurecr.io/aff-api:1.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3001
+              name: http
+          env:
+            - name: API_PORT
+              value: '3001'
+            - name: NODE_ENV
+              value: 'production'
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: aff-secrets
+                  key: database-url
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 3001
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 3001
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          startupProbe:
+            httpGet:
+              path: /health/startup
+              port: 3001
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            failureThreshold: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aff-api-service
+  namespace: alliance-forms
+spec:
+  type: ClusterIP
+  selector:
+    app: aff-api
+  ports:
+    - port: 80
+      targetPort: 3001
+      name: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aff-api-pdb
+  namespace: alliance-forms
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: aff-api
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: aff-api-hpa
+  namespace: alliance-forms
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: aff-api
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
