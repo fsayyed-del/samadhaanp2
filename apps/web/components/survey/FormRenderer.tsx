@@ -506,7 +506,7 @@ export function FormRenderer({
                     />
                   )}
 
-                  {/* Cascading Searchable Selects */}
+                  {/* Cascading Searchable Selects / Open Input */}
                   {question.type === 'select' && (
                     <SearchableSelectField
                       options={
@@ -520,12 +520,18 @@ export function FormRenderer({
                       }
                       value={val as string}
                       onChange={(v) => handleAnswerChange(question.id, v)}
-                      placeholder={`Select ${question.label}...`}
-                      error={err}
-                      disabled={
-                        (question.lookupSource === 'districts' && !selectedState) ||
-                        (question.lookupSource === 'art_centres' && !selectedDistrict)
+                      placeholder={
+                        question.id === 'q1_state'
+                          ? 'Type or select State / Union Territory...'
+                          : question.id === 'q2_district'
+                            ? 'Type or select District...'
+                            : question.id === 'q3_art_centre'
+                              ? 'Type name of ART Centre...'
+                              : `Enter or select ${question.label}...`
                       }
+                      allowCustomInput={true}
+                      error={err}
+                      disabled={false}
                     />
                   )}
 

@@ -21,15 +21,15 @@ export function SearchableSelectField({
   placeholder,
   error,
   disabled,
-  allowCustomInput = false,
-  notFoundMessage = 'Facility not found — contact your administrator',
+  allowCustomInput = true,
+  notFoundMessage = 'Type or select from suggestions',
 }: SearchableSelectFieldProps) {
   return (
     <Select
       options={options}
       value={value}
       onChange={onChange}
-      placeholder={placeholder || 'Select from list or type to search...'}
+      placeholder={placeholder || 'Type or select from list...'}
       error={typeof error === 'string' ? error : undefined}
       disabled={disabled}
       allowCustomInput={allowCustomInput}

@@ -29,13 +29,11 @@ export function Select({
   onChange,
   label,
   description,
-  placeholder = 'Select from list or type to search...',
+  placeholder = 'Type or select from list...',
   error,
   required,
   disabled,
-  searchable = true,
-  allowCustomInput = false,
-  notFoundMessage = 'Facility not found — contact your administrator',
+  allowCustomInput = true,
   className,
 }: SelectProps) {
   const selectId = React.useId();
@@ -48,15 +46,15 @@ export function Select({
 
   // Sync display input with current value
   React.useEffect(() => {
-    const matched = options.find((opt) => opt.id === value);
+    const matched = options.find((opt) => opt.id === value || opt.name === value);
     if (matched) {
       setInputValue(matched.name);
-    } else if (value && allowCustomInput) {
+    } else if (value) {
       setInputValue(value);
-    } else if (!value) {
+    } else {
       setInputValue('');
     }
-  }, [value, options, allowCustomInput]);
+  }, [value, options]);
 
   const filteredOptions = React.useMemo(() => {
     if (!inputValue.trim()) return options;
@@ -69,31 +67,26 @@ export function Select({
     );
   }, [options, inputValue]);
 
-  // Click outside listener: Revert unselected arbitrary text if !allowCustomInput
+  // Click outside listener
   React.useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
         setIsOpen(false);
-        if (!allowCustomInput) {
-          // If typed text matches an option exactly, pick it
-          const trimmed = inputValue.trim().toLowerCase();
-          const exactMatch = options.find(
-            (o) => o.name.toLowerCase() === trimmed || o.id.toLowerCase() === trimmed,
-          );
-          if (exactMatch) {
-            setInputValue(exactMatch.name);
-            onChange(exactMatch.id);
+        if (allowCustomInput) {
+          if (inputValue.trim()) {
+            const matched = options.find(
+              (o) => o.name.toLowerCase() === inputValue.trim().toLowerCase() || o.id === inputValue.trim(),
+            );
+            onChange(matched ? matched.name : inputValue.trim());
+          }
+        } else {
+          // Revert back if strict selection
+          const matched = options.find((opt) => opt.id === value || opt.name === value);
+          if (matched) {
+            setInputValue(matched.name);
           } else {
-            // Revert back to the selected option name or clear
-            const matched = options.find((opt) => opt.id === value);
-            if (matched) {
-              setInputValue(matched.name);
-            } else {
-              setInputValue('');
-              if (value) {
-                onChange('');
-              }
-            }
+            setInputValue('');
+            if (value) onChange('');
           }
         }
       }
@@ -106,31 +99,12 @@ export function Select({
     const text = e.target.value;
     setInputValue(text);
     setIsOpen(true);
-
-    if (allowCustomInput) {
-      const matched = options.find(
-        (o) => o.name.toLowerCase() === text.toLowerCase() || o.id === text,
-      );
-      onChange(matched ? matched.id : text);
-    } else {
-      // If user clears the input completely, clear the selected value
-      if (!text.trim()) {
-        onChange('');
-      } else {
-        // If matches exact option name, auto-select it
-        const exactMatch = options.find(
-          (o) => o.name.toLowerCase() === text.toLowerCase().trim(),
-        );
-        if (exactMatch) {
-          onChange(exactMatch.id);
-        }
-      }
-    }
+    onChange(text);
   };
 
   const handleSelectOption = (opt: SelectOption) => {
     setInputValue(opt.name);
-    onChange(opt.id);
+    onChange(opt.name);
     setIsOpen(false);
   };
 
@@ -159,82 +133,90 @@ export function Select({
             type="text"
             role="combobox"
             aria-expanded={isOpen}
-            aria-haspopup="listbox"
+            aria-controls={`${selectId}-listbox`}
             aria-describedby={cn(descId, errorId)}
-            disabled={disabled}
-            readOnly={!searchable}
             value={inputValue}
             onChange={handleInputChange}
-            onFocus={() => setIsOpen(true)}
+            onFocus={() => {
+              if (options.length > 0) setIsOpen(true);
+            }}
             placeholder={placeholder}
+            disabled={disabled}
             className={cn(
-              'w-full min-h-[44px] rounded-md border border-[hsl(215,18%,80%)] bg-white px-3.5 pr-10 py-2 text-sm text-[hsl(220,15%,15%)] shadow-xs transition-colors placeholder:text-[hsl(215,12%,50%)] focus:outline-none focus:border-[hsl(210,80%,45%)] focus:ring-2 focus:ring-[hsl(210,80%,45%)]/20 disabled:cursor-not-allowed disabled:bg-[hsl(215,20%,95%)] disabled:opacity-75',
-              error && 'border-[hsl(0,72%,48%)] focus:border-[hsl(0,72%,48%)] focus:ring-[hsl(0,72%,48%)]/20',
+              'w-full min-h-[44px] px-3.5 py-2.5 rounded-lg border text-sm transition-all focus:outline-hidden pr-10',
+              'bg-white text-[hsl(220,15%,15%)] placeholder:text-[hsl(215,12%,60%)]',
+              error
+                ? 'border-[hsl(0,72%,48%)] ring-2 ring-[hsl(0,72%,48%)]/20'
+                : 'border-[hsl(215,18%,82%)] hover:border-[hsl(215,18%,70%)] focus:border-[hsl(210,80%,45%)] focus:ring-2 focus:ring-[hsl(210,80%,45%)]/20',
+              disabled && 'bg-[hsl(215,20%,97%)] text-[hsl(215,12%,60%)] cursor-not-allowed opacity-60',
             )}
           />
-          <button
-            type="button"
-            tabIndex={-1}
-            disabled={disabled}
-            onClick={() => setIsOpen(!isOpen)}
-            className="absolute right-2 p-1.5 text-[hsl(215,12%,50%)] hover:text-[hsl(220,15%,20%)] focus:outline-none"
-            aria-label="Toggle options list"
-          >
+
+          <div className="absolute right-3 flex items-center gap-1.5 pointer-events-none text-[hsl(215,12%,50%)]">
+            {inputValue && !disabled && (
+              <button
+                type="button"
+                aria-label="Clear input"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setInputValue('');
+                  onChange('');
+                }}
+                className="pointer-events-auto p-0.5 hover:text-[hsl(220,15%,20%)] transition-colors rounded"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            )}
             <svg
-              className={cn('w-4 h-4 transition-transform text-[hsl(215,12%,45%)]', isOpen && 'rotate-180')}
+              className={cn('w-4 h-4 transition-transform', isOpen && 'rotate-180')}
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
             >
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
             </svg>
-          </button>
+          </div>
         </div>
 
-        {isOpen && !disabled && (
+        {/* Dropdown Menu (optional suggestions) */}
+        {isOpen && !disabled && filteredOptions.length > 0 && (
           <div
-            className="absolute z-50 mt-1 w-full rounded-md border border-[hsl(215,18%,80%)] bg-white shadow-lg overflow-hidden animate-in fade-in-50 duration-100 max-h-60 overflow-y-auto p-1"
+            id={`${selectId}-listbox`}
             role="listbox"
+            className="absolute z-50 w-full mt-1.5 max-h-60 overflow-y-auto bg-white border border-[hsl(215,18%,82%)] rounded-lg shadow-lg p-1 animate-in fade-in zoom-in-95 duration-100"
           >
-            {filteredOptions.length === 0 ? (
-              <div className="px-3 py-3 text-xs text-[hsl(0,72%,45%)] font-medium text-center bg-[hsl(0,100%,98%)] rounded m-1 border border-[hsl(0,80%,90%)]">
-                {allowCustomInput
-                  ? inputValue
-                    ? `Use entered: "${inputValue}"`
-                    : 'No options available'
-                  : notFoundMessage}
-              </div>
-            ) : (
-              filteredOptions.map((opt) => {
-                const isSelected = opt.id === value;
-                return (
-                  <div
-                    key={opt.id}
-                    role="option"
-                    aria-selected={isSelected}
-                    onClick={() => handleSelectOption(opt)}
-                    className={cn(
-                      'flex items-center justify-between px-3 py-2 text-sm rounded cursor-pointer transition-colors select-none min-h-[38px]',
-                      isSelected
-                        ? 'bg-[hsl(210,80%,45%)] text-white font-medium'
-                        : 'text-[hsl(220,15%,20%)] hover:bg-[hsl(215,20%,94%)]',
-                    )}
-                  >
-                    <span className="truncate">{opt.name}</span>
-                    {opt.code && (
-                      <span
-                        className={cn(
-                          'text-xs ml-2 shrink-0 opacity-80',
-                          isSelected ? 'text-white' : 'text-[hsl(215,12%,50%)]',
-                        )}
-                      >
-                        ({opt.code})
-                      </span>
-                    )}
-                  </div>
-                );
-              })
-            )}
+            {filteredOptions.map((opt) => {
+              const isSelected = opt.id === value || opt.name === value;
+              return (
+                <div
+                  key={opt.id}
+                  role="option"
+                  aria-selected={isSelected}
+                  onClick={() => handleSelectOption(opt)}
+                  className={cn(
+                    'flex items-center justify-between px-3 py-2 text-sm rounded cursor-pointer transition-colors select-none min-h-[38px]',
+                    isSelected
+                      ? 'bg-[hsl(210,80%,45%)] text-white font-medium'
+                      : 'text-[hsl(220,15%,20%)] hover:bg-[hsl(215,20%,94%)]',
+                  )}
+                >
+                  <span className="truncate">{opt.name}</span>
+                  {opt.code && (
+                    <span
+                      className={cn(
+                        'text-xs ml-2 shrink-0 opacity-80',
+                        isSelected ? 'text-white' : 'text-[hsl(215,12%,50%)]',
+                      )}
+                    >
+                      ({opt.code})
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
