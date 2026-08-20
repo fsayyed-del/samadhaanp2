@@ -107,6 +107,20 @@ export class DatabaseClient {
     return Array.from(this.exportJobs.values());
   }
 
+  // --- Health and Connectivity Verification ---
+  static async checkDatabaseConnectivity(): Promise<{ ok: boolean; latencyMs: number; error?: string }> {
+    const start = Date.now();
+    try {
+      if (this.simulateWriteFailure) {
+        throw new Error('Database pool connectivity check failed (SIMULATED_FAILURE)');
+      }
+      const formCount = this.formVersions.size;
+      return { ok: true, latencyMs: Date.now() - start };
+    } catch (err: any) {
+      return { ok: false, latencyMs: Date.now() - start, error: err.message };
+    }
+  }
+
   // --- Form Definitions ---
   static async getFormVersion(formId: string, version: string): Promise<FormDefinition | undefined> {
     return this.formVersions.get(`${formId}:${version}`);

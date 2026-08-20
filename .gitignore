@@ -24,6 +24,12 @@ out/
 *.p12
 *service-account*.json
 credentials*.json
+*.secret
+
+# Clasp / Google Apps Script Credentials - NEVER commit
+.clasprc.json
+apps/sheets-sync-appscript/.clasprc.json
+~/.clasprc.json
 
 # Backups and local database dumps
 backups/

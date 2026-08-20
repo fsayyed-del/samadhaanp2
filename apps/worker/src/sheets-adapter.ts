@@ -1,135 +1,96 @@
-import { google } from 'googleapis';
 import { SubmissionReportingMapper } from './mapper';
 import type { CreateSubmissionRequest } from '@aff/contracts';
 
+export interface SheetsExportResult {
+  success: boolean;
+  rowNumber?: number;
+  message?: string;
+  action?: 'created' | 'updated';
+}
+
 export class GoogleSheetsAdapter {
-  private static spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
+  private static webAppUrl = process.env.APPS_SCRIPT_WEBAPP_URL;
+  private static webhookSecret = process.env.APPS_SCRIPT_WEBHOOK_SECRET;
 
   /**
-   * Export or update submission in Google Sheets reporting workbook.
-   * If submission already exists in Submission_Index, updates the existing row in ARTC_Submissions
-   * and logs the amendment in Sync_Audit rather than appending a duplicate row.
+   * Export or update submission in Google Sheets via Google Apps Script Webhook.
+   * Supports real-time in-place row updates for revisions and append for new records.
    */
   static async exportSubmission(
     submission: CreateSubmissionRequest,
     serverAcceptedAt?: string,
-  ): Promise<{ success: boolean; rowNumber?: number; message?: string }> {
+  ): Promise<SheetsExportResult> {
     const flatRow = SubmissionReportingMapper.mapToFlatRow(submission, serverAcceptedAt);
     const longRows = SubmissionReportingMapper.mapToLongRows(submission);
+    const isRevision = (submission.revisionNumber || 1) > 1;
 
-    // If running in development without live GCP service account, simulate clean idempotent export/update
-    if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !this.spreadsheetId) {
-      const isRevision = (submission.revisionNumber || 1) > 1;
+    // If running in development without live deployed Apps Script Web App URL, simulate clean sync
+    if (!this.webAppUrl) {
       console.log(
-        `[SheetsWorker Mock] ${isRevision ? 'Updated existing' : 'Idempotently exported'} submission ${submission.submissionId} (Rev ${submission.revisionNumber || 1}) in Sheets`,
+        `[SheetsWorker Mock AppsScript] ${
+          isRevision ? 'Updated existing' : 'Idempotently exported'
+        } submission ${submission.submissionId} (Rev ${submission.revisionNumber || 1})`,
       );
       return {
         success: true,
         rowNumber: 42,
+        action: isRevision ? 'updated' : 'created',
         message: isRevision ? 'Updated existing row (Mock Mode)' : 'Exported (Mock Mode)',
       };
     }
 
     try {
-      const auth = new google.auth.GoogleAuth({
-        scopes: ['https://www.googleapis.com/auth/spreadsheets'],
+      const payload = {
+        webhookSecret: this.webhookSecret,
+        submissionId: submission.submissionId,
+        revisionNumber: submission.revisionNumber || 1,
+        formVersion: submission.formVersion,
+        submittedAt: submission.clientSubmittedAt,
+        editReason: submission.editReason || '',
+        flatRow: Object.values(flatRow),
+        longAnswers: longRows.map((r) => ({
+          questionId: r.questionId,
+          matrixRowCode: r.matrixRowCode,
+          answerCode: r.answerCode,
+          otherSpecifyText: r.otherSpecifyText,
+          submittedAt: r.submittedAt,
+        })),
+      };
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
+
+      const response = await fetch(this.webAppUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Webhook-Secret': this.webhookSecret || '',
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
       });
-      const sheets = google.sheets({ version: 'v4', auth });
 
-      // Step 1: Check Submission_Index for existing submission_id
-      const indexRes = await sheets.spreadsheets.values.get({
-        spreadsheetId: this.spreadsheetId,
-        range: 'Submission_Index!A:B',
-      });
+      clearTimeout(timeoutId);
 
-      const indexRows = indexRes.data.values || [];
-      const existingEntry = indexRows.find((row) => row[0] === submission.submissionId);
-
-      if (existingEntry) {
-        // Update existing row in ARTC_Submissions (In-place update, NO duplicates)
-        const targetRow = existingEntry[1];
-        await sheets.spreadsheets.values.update({
-          spreadsheetId: this.spreadsheetId,
-          range: `ARTC_Submissions!A${targetRow}:AE${targetRow}`,
-          valueInputOption: 'USER_ENTERED',
-          requestBody: {
-            values: [Object.values(flatRow)],
-          },
-        });
-
-        // Log edit in Sync_Audit
-        try {
-          await sheets.spreadsheets.values.append({
-            spreadsheetId: this.spreadsheetId,
-            range: 'Sync_Audit!A:F',
-            valueInputOption: 'USER_ENTERED',
-            requestBody: {
-              values: [
-                [
-                  submission.submissionId,
-                  submission.revisionNumber || 2,
-                  'submission_amended',
-                  submission.editReason || 'User amendment',
-                  submission.clientSubmittedAt,
-                  new Date().toISOString(),
-                ],
-              ],
-            },
-          });
-        } catch (auditErr: any) {
-          console.warn('[SheetsWorker] Sync_Audit log note:', auditErr.message);
-        }
-
-        return { success: true, rowNumber: Number(targetRow), message: 'Updated existing row' };
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Apps Script webhook responded with HTTP ${response.status}: ${errorText}`);
       }
 
-      // Step 2: Append new row to ARTC_Submissions
-      const appendRes = await sheets.spreadsheets.values.append({
-        spreadsheetId: this.spreadsheetId,
-        range: 'ARTC_Submissions!A:AE',
-        valueInputOption: 'USER_ENTERED',
-        requestBody: {
-          values: [Object.values(flatRow)],
-        },
-      });
+      const result = (await response.json()) as any;
+      if (!result.ok) {
+        throw new Error(`Apps Script sync error: ${result.message || result.error || 'Unknown error'}`);
+      }
 
-      const updatedRange = appendRes.data.updates?.updatedRange || 'A2';
-      const newRowMatch = updatedRange.match(/A(\d+)/);
-      const newRowNumber = newRowMatch ? Number(newRowMatch[1]) : indexRows.length + 1;
-
-      // Step 3: Record in Submission_Index to guarantee idempotency on retries
-      await sheets.spreadsheets.values.append({
-        spreadsheetId: this.spreadsheetId,
-        range: 'Submission_Index!A:B',
-        valueInputOption: 'USER_ENTERED',
-        requestBody: {
-          values: [[submission.submissionId, newRowNumber]],
-        },
-      });
-
-      // Step 4: Append Long rows to ARTC_Answers_Long
-      const longValues = longRows.map((r) => [
-        r.submissionId,
-        r.questionId,
-        r.matrixRowCode || '',
-        r.answerCode,
-        r.otherSpecifyText || '',
-        r.submittedAt,
-      ]);
-
-      await sheets.spreadsheets.values.append({
-        spreadsheetId: this.spreadsheetId,
-        range: 'ARTC_Answers_Long!A:F',
-        valueInputOption: 'USER_ENTERED',
-        requestBody: {
-          values: longValues,
-        },
-      });
-
-      return { success: true, rowNumber: newRowNumber };
+      return {
+        success: true,
+        rowNumber: result.sheetRow,
+        action: result.action || (isRevision ? 'updated' : 'created'),
+        message: `Successfully synced to Google Sheet (Row ${result.sheetRow})`,
+      };
     } catch (err: any) {
-      console.error('[SheetsWorker] Google Sheets API error:', err);
-      throw new Error(`Sheets export failed: ${err.message}`);
+      console.error('[SheetsWorker AppsScript Error]', err);
+      throw new Error(`Sheets export via Apps Script failed: ${err.message}`);
     }
   }
 }

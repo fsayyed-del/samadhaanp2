@@ -12,6 +12,7 @@ import type {
   DraftRecord,
   AnswerMap,
   SubmissionQueueItem,
+  Option,
 } from '@aff/form-schema';
 import { Stepper, Button } from '@aff/ui';
 import { QuestionShell } from './QuestionShell';
@@ -100,8 +101,7 @@ export function FormRenderer({
         setArtCentres(
           centres.map((c) => ({
             id: c.id,
-            name: c.name,
-            code: c.code,
+            name: c.code ? `${c.name} (${c.code})` : c.name,
           })),
         );
       });
@@ -110,40 +110,50 @@ export function FormRenderer({
     }
   }, [selectedDistrict]);
 
-  // Debounced Autosave (1.5s)
-  const saveTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+  // Debounced Autosave (300ms)
+  const autosaveTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
   const triggerAutosave = React.useCallback(
     (updatedDraft: DraftRecord) => {
-      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
       setIsSaving(true);
+      if (autosaveTimeoutRef.current) {
+        clearTimeout(autosaveTimeoutRef.current);
+      }
 
-      saveTimeoutRef.current = setTimeout(async () => {
+      autosaveTimeoutRef.current = setTimeout(async () => {
         try {
           await DraftService.saveDraft(updatedDraft);
           setLastSavedAt(new Date().toISOString());
         } catch (err) {
-          console.error('[Autosave] Failed to save draft locally:', err);
+          console.error('[FormRenderer] Autosave error:', err);
         } finally {
           setIsSaving(false);
         }
-      }, 1500);
+      }, 300);
     },
     [],
   );
 
-  // Update an answer
+  // Update Answer & Trigger Dynamic Evaluation
   const handleAnswerChange = (questionId: string, value: any) => {
     const updatedAnswers: AnswerMap = {
       ...draft.answers,
       [questionId]: value,
     };
 
-    // Cascading lookup invalidation
-    if (questionId === 'q1_state' && draft.answers['q1_state'] !== value) {
+    // Cascading reset logic for lookups
+    if (questionId === 'q1_state') {
       delete updatedAnswers['q2_district'];
       delete updatedAnswers['q3_art_centre'];
-    } else if (questionId === 'q2_district' && draft.answers['q2_district'] !== value) {
+    } else if (questionId === 'q2_district') {
       delete updatedAnswers['q3_art_centre'];
+    }
+
+    // Dynamic carry-forward cleanups (Q6 -> Q7)
+    if (questionId === 'q6_conditions') {
+      const q6Selected = Array.isArray(value) ? value : [];
+      const currentQ7 = (draft.answers['q7_specialised_support'] as string[]) || [];
+      const validQ7 = currentQ7.filter((id) => q6Selected.includes(id));
+      updatedAnswers['q7_specialised_support'] = validQ7;
     }
 
     const updatedDraft: DraftRecord = {
@@ -199,6 +209,11 @@ export function FormRenderer({
         setSectionErrors(
           new Map([['consent', ['Please select whether you agree to participate.']]]),
         );
+        const consentEl = document.getElementById('question-container-consent');
+        if (consentEl) {
+          consentEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          consentEl.focus();
+        }
         return;
       }
       if (consentVal === 'decline') {
@@ -225,7 +240,17 @@ export function FormRenderer({
 
     if (errors.size > 0) {
       setSectionErrors(errors);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const firstErrorId = Array.from(errors.keys())[0];
+      const targetElement = firstErrorId
+        ? document.getElementById(`question-container-${firstErrorId}`) ||
+          document.getElementById(firstErrorId)
+        : null;
+      if (targetElement) {
+        targetElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetElement.focus();
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       return;
     }
 
@@ -249,403 +274,346 @@ export function FormRenderer({
       setIsReviewMode(false);
       return;
     }
+
     if (currentSectionIndex > 0) {
       const prevIdx = currentSectionIndex - 1;
       setCurrentSectionIndex(prevIdx);
       const updatedDraft = { ...draft, currentSectionIndex: prevIdx };
       setDraft(updatedDraft);
       triggerAutosave(updatedDraft);
-      setSectionErrors(new Map());
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  const handleEditSectionFromReview = (index: number) => {
-    setIsReviewMode(false);
-    setCurrentSectionIndex(index);
-    setSectionErrors(new Map());
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  // Submit survey (New or Amendment)
-  const handleSubmitSurvey = async () => {
-    // Full form validation check
-    const fullValidationErrors = validateForm(
-      formDef.sections,
-      draft.answers,
-      draft.otherSpecifyValues,
-    );
-
-    if (fullValidationErrors.size > 0) {
-      setSectionErrors(fullValidationErrors);
-      setIsReviewMode(true);
-      alert('Please complete all required questions before submitting.');
-      return;
-    }
-
-    // If editing existing submission, require explicit reason before saving
+  // Final Form Submission Trigger
+  const handleInitiateSubmit = () => {
+    // If editing existing submission, open mandatory reason modal first
     if (isEditing && editSubmissionId) {
       setIsReasonModalOpen(true);
       return;
     }
 
+    executeSubmission();
+  };
+
+  // Actual execution of submission or amendment
+  const executeSubmission = async (editReason?: string) => {
+    // Full form server-grade client validation
+    const formErrors = validateForm(
+      formDef.sections,
+      draft.answers,
+      draft.otherSpecifyValues,
+    );
+
+    if (formErrors.size > 0) {
+      setSectionErrors(formErrors);
+      setIsReviewMode(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      // Queue new submission into immutable outbox
-      const result = await SubmissionService.queueDraftForSubmission(
-        draft,
-        formDef,
-        user?.userId || 'enumerator',
-      );
-      if (result.success && result.item) {
-        setSubmittedItem(result.item);
-
-        // Attempt immediate background sync
-        setIsSyncing(true);
-        ClientSyncEngine.processQueue()
-          .then(async () => {
-            if (result.item) {
-              const refreshed = await SubmissionService.getQueueItem(result.item.localId);
-              if (refreshed) setSubmittedItem(refreshed);
-            }
-          })
-          .finally(() => {
-            setIsSyncing(false);
-          });
+      let result;
+      if (isEditing && editSubmissionId) {
+        // Tracked revision amendment
+        result = await SubmissionService.queueAmendmentForSubmission(
+          editSubmissionId,
+          draft,
+          formDef,
+          editReason || 'User amendment',
+          user?.userId,
+        );
+      } else {
+        // Brand new submission
+        result = await SubmissionService.queueDraftForSubmission(
+          draft,
+          formDef,
+          user?.userId,
+        );
       }
-    } catch (err) {
-      console.error('[Submit] Error submitting survey:', err);
-      alert('Could not save submission to device. Please try again.');
+
+      if (!result.success || !result.item) {
+        setSectionErrors(result.errors || new Map([['form', ['Submission validation failed']]]));
+        return;
+      }
+
+      const queuedItem = result.item;
+      setSubmittedItem(queuedItem);
+
+      // Attempt immediate background sync
+      setIsSyncing(true);
+      try {
+        await ClientSyncEngine.syncSingleItem(queuedItem);
+        const refreshed = await SubmissionService.getQueueItem(queuedItem.localId);
+        if (refreshed) {
+          setSubmittedItem(refreshed);
+        }
+      } catch (err) {
+        console.warn('[FormRenderer] Immediate sync postponed to outbox:', err);
+      } finally {
+        setIsSyncing(false);
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Confirm amendment with reason
-  const handleConfirmRevision = async (editReason: string) => {
-    if (!editSubmissionId) return;
-    setIsSubmitting(true);
-    try {
-      const result = await SubmissionService.queueAmendmentForSubmission(
-        editSubmissionId,
-        draft,
-        formDef,
-        editReason,
-        user?.userId || 'enumerator',
-      );
-
-      if (result.success && result.item) {
-        setIsReasonModalOpen(false);
-        setSubmittedItem(result.item);
-
-        // Attempt immediate background sync of revision
-        setIsSyncing(true);
-        ClientSyncEngine.processQueue()
-          .then(async () => {
-            if (result.item) {
-              const refreshed = await SubmissionService.getQueueItem(result.item.localId);
-              if (refreshed) setSubmittedItem(refreshed);
-            }
-          })
-          .finally(() => {
-            setIsSyncing(false);
-          });
-      } else if (result.errors) {
-        alert('Validation failed: ' + Array.from(result.errors.values()).flat().join(', '));
-      }
-    } catch (err: any) {
-      console.error('[Amendment] Error saving revision:', err);
-      alert('Could not save revision: ' + (err.message || 'Unknown error'));
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  // Manual retry sync from receipt
-  const handleManualSync = async () => {
-    if (!submittedItem) return;
-    setIsSyncing(true);
-    try {
-      await ClientSyncEngine.processQueue();
-      const refreshed = await SubmissionService.getQueueItem(submittedItem.localId);
-      if (refreshed) setSubmittedItem(refreshed);
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
-  // Show confirmation receipt if already submitted
+  // If already submitted in this session, show receipt
   if (submittedItem) {
     return (
-      <div className="py-8 px-4 max-w-2xl mx-auto">
-        <SubmissionReceipt
-          item={submittedItem}
-          onNewSurvey={() => {
-            setSubmittedItem(null);
-            onNavigateHome?.();
-          }}
-          onGoToSyncCentre={() => {
-            onNavigateSyncCentre?.();
-          }}
-          onManualSync={handleManualSync}
-          isSyncing={isSyncing}
-        />
-      </div>
+      <SubmissionReceipt
+        item={submittedItem}
+        isSyncing={isSyncing}
+        onNewSurvey={() => onNavigateHome?.()}
+        onGoToSyncCentre={() => onNavigateSyncCentre?.()}
+      />
     );
   }
 
-  // Stepper items definition
+  // Stepper step definitions
   const stepperSteps = formDef.sections.map((s, idx) => ({
     id: s.id,
     title: s.title,
-    isCompleted: idx < currentSectionIndex,
+    isCompleted: idx < currentSectionIndex || isReviewMode,
   }));
 
-  return (
-    <div className="max-w-3xl mx-auto pb-24 px-4 sm:px-6">
-      {/* Amendment Edit Reason Modal */}
-      {isEditing && editSubmissionId && (
-        <EditReasonModal
-          submissionId={editSubmissionId}
-          nextRevisionNumber={nextRevisionNumber || 2}
-          isOpen={isReasonModalOpen}
-          onClose={() => setIsReasonModalOpen(false)}
-          onConfirm={handleConfirmRevision}
-          isSubmitting={isSubmitting}
-        />
-      )}
+  if (isReviewMode) {
+    stepperSteps.push({
+      id: 'review',
+      title: 'Review & Submit',
+      isCompleted: false,
+    });
+  }
 
-      {/* Editing Warning Banner */}
+  const effectiveStepIndex = isReviewMode ? formDef.sections.length : currentSectionIndex;
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-200">
+      {/* Mandatory Reason for Edit Modal */}
+      <EditReasonModal
+        submissionId={editSubmissionId || ''}
+        nextRevisionNumber={nextRevisionNumber || 2}
+        isOpen={isReasonModalOpen}
+        onClose={() => setIsReasonModalOpen(false)}
+        onConfirm={(reason) => {
+          setIsReasonModalOpen(false);
+          executeSubmission(reason);
+        }}
+        isSubmitting={isSubmitting}
+      />
+
+      {/* Editing Revision Banner */}
       {isEditing && editSubmissionId && (
-        <div className="mb-4 p-4 rounded-xl bg-[hsl(38,90%,96%)] border border-[hsl(38,80%,80%)] text-[hsl(38,90%,25%)] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-center gap-2">
-            <svg className="w-5 h-5 text-[hsl(38,90%,40%)] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-            </svg>
-            <span>
-              Editing submission <strong className="font-mono">{editSubmissionId.slice(0, 8)}…</strong> (Revision {nextRevisionNumber || 2}). This will update the existing record.
-            </span>
+        <div className="p-4 rounded-xl bg-[hsl(38,92%,95%)] border border-[hsl(38,90%,80%)] text-[hsl(38,95%,20%)] flex items-start gap-3 shadow-xs animate-in slide-in-from-top-2">
+          <svg className="w-5 h-5 text-[hsl(38,92%,42%)] shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
+            <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+          </svg>
+          <div className="space-y-0.5 text-xs sm:text-sm">
+            <p className="font-bold">
+              Editing submission <span className="font-mono">{editSubmissionId.slice(0, 8)}…</span> (Revision {nextRevisionNumber || 2})
+            </p>
+            <p className="text-[11px] sm:text-xs text-[hsl(38,92%,30%)]">
+              This will update the existing canonical record and save a historical revision snapshot.
+            </p>
           </div>
-          <span className="font-bold text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-[hsl(38,90%,88%)] text-[hsl(38,90%,20%)] self-start sm:self-auto">
-            Amendment Mode
-          </span>
         </div>
       )}
 
-      {/* Top sticky progress & autosave header */}
-      <div className="sticky top-0 z-30 bg-background/95 backdrop-blur-md pt-4 pb-3 border-b border-[hsl(215,18%,88%)] mb-6">
-        <div className="flex items-center justify-between gap-2 mb-3">
+      {/* Header & Section Progress */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-4">
           <div>
-            <h1 className="text-sm sm:text-base font-bold text-[hsl(220,15%,15%)] truncate max-w-[280px] sm:max-w-md">
+            <h1 className="text-xl sm:text-2xl font-black text-[hsl(220,15%,15%)] tracking-tight">
               {formDef.title}
             </h1>
-            <p className="text-[11px] text-[hsl(215,12%,45%)]">
-              Version {formDef.version} • Lookup: {draft.lookupDatasetVersion}
+            <p className="text-xs text-[hsl(215,12%,45%)] font-semibold mt-0.5">
+              Authoritative NACO Clinical Needs Assessment Form
             </p>
           </div>
 
           <AutosaveIndicator isSaving={isSaving} lastSavedAt={lastSavedAt} />
         </div>
 
-        {!isReviewMode && (
-          <Stepper
-            steps={stepperSteps}
-            currentStepIndex={currentSectionIndex}
-            onStepClick={(idx) => {
-              if (idx < currentSectionIndex) {
-                setCurrentSectionIndex(idx);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-            }}
-          />
-        )}
+        {/* Stepper Navigation */}
+        <Stepper
+          steps={stepperSteps}
+          currentStepIndex={effectiveStepIndex}
+          onStepClick={(idx) => {
+            if (idx < currentSectionIndex || isReviewMode) {
+              setIsReviewMode(idx === formDef.sections.length);
+              setCurrentSectionIndex(Math.min(idx, formDef.sections.length - 1));
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }}
+        />
       </div>
 
-      {/* Validation Summary if errors exist */}
-      {sectionErrors.size > 0 && (
-        <div className="mb-6">
-          <ValidationSummary
-            errors={sectionErrors}
-            onJumpToQuestion={(qId) => {
-              const el = document.getElementById(`question-container-${qId}`);
-              if (el) {
-                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }
-            }}
-          />
-        </div>
-      )}
+      {/* Section Errors Banner */}
+      {sectionErrors.size > 0 && <ValidationSummary errors={sectionErrors} />}
 
-      {/* Mode A: Review All Sections Before Final Submission */}
+      {/* Main Form Content */}
       {isReviewMode ? (
-        <div className="space-y-6 animate-in fade-in duration-200">
-          <div className="p-5 rounded-xl bg-[hsl(210,80%,98%)] border border-[hsl(210,80%,85%)]">
-            <h2 className="text-base font-bold text-[hsl(210,80%,30%)]">
-              Review Your Responses
-            </h2>
-            <p className="text-xs text-[hsl(215,12%,40%)] mt-1">
-              Please review your answers before submitting. You can click "Edit" on any section to make changes.
+        <div className="space-y-6">
+          <div className="p-4 rounded-xl bg-[hsl(210,80%,96%)] border border-[hsl(210,80%,85%)] text-xs text-[hsl(210,80%,25%)]">
+            <p className="font-bold mb-1 text-sm">Review Your Responses</p>
+            <p>
+              Please verify all responses before submitting. Submissions are saved locally in your outbox immediately and synced automatically to the cloud.
             </p>
           </div>
 
-          {formDef.sections.map((sec, idx) => (
+          {formDef.sections.map((section, idx) => (
             <ReviewSection
-              key={sec.id}
-              section={sec}
+              key={section.id}
+              section={section}
               sectionIndex={idx}
               answers={draft.answers}
               otherSpecifyValues={draft.otherSpecifyValues}
-              onEditSection={handleEditSectionFromReview}
+              onEditSection={(targetIdx) => {
+                setIsReviewMode(false);
+                setCurrentSectionIndex(targetIdx);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
             />
           ))}
 
           <SubmitPanel
             isSubmitting={isSubmitting}
-            onSubmit={handleSubmitSurvey}
-            onBackToReview={() => {
-              setIsReviewMode(false);
-              setCurrentSectionIndex(formDef.sections.length - 1);
-            }}
+            onSubmit={handleInitiateSubmit}
+            onBackToReview={handlePrevSection}
           />
         </div>
       ) : (
-        /* Mode B: Active Questionnaire Section */
         <div className="space-y-6">
-          <div className="border-b border-[hsl(215,18%,90%)] pb-3">
-            <h2 className="text-lg font-bold text-[hsl(220,15%,15%)]">
-              Section {currentSectionIndex + 1}: {currentSection.title}
+          {/* Section Heading Card */}
+          <div className="p-5 sm:p-6 rounded-xl bg-white border border-[hsl(215,18%,86%)] shadow-xs space-y-1">
+            <span className="text-xs font-bold text-[hsl(210,80%,45%)] tracking-wider uppercase">
+              Section {currentSectionIndex + 1} of {formDef.sections.length}
+            </span>
+            <h2 className="text-lg sm:text-xl font-bold text-[hsl(220,15%,15%)]">
+              {currentSection.title}
             </h2>
             {currentSection.description && (
-              <p className="text-xs text-[hsl(215,12%,45%)] mt-1 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[hsl(215,12%,40%)] leading-relaxed pt-1">
                 {currentSection.description}
               </p>
             )}
           </div>
 
+          {/* Questions in Section */}
           <div className="space-y-5">
-            {currentSection.questions.map((question) => {
-              const isVisible = evaluateVisibility(question.visibleWhen, draft.answers);
+            {currentSection.questions.map((q) => {
+              const isVisible = evaluateVisibility(q.visibleWhen, draft.answers);
               if (!isVisible) return null;
 
-              const err = sectionErrors.get(question.id);
-              const val = draft.answers[question.id];
-              const otherVal = draft.otherSpecifyValues?.[question.id];
+              const err = sectionErrors.get(q.id);
+
+              // Dynamic Option Carry-Forward for Q7
+              let dynamicOptions: Option[] = q.options || [];
+              if (q.carryForwardFrom) {
+                const carriedIds = getCarryForwardOptions(q, draft.answers);
+                dynamicOptions = (q.options || []).filter((opt) => carriedIds.includes(opt.id));
+              }
+
+              // Dynamic Lookups for Q1, Q2, Q3
+              if (q.lookupSource === 'states') {
+                dynamicOptions = states.map((s) => ({ id: s.id, label: s.name }));
+              } else if (q.lookupSource === 'districts') {
+                dynamicOptions = districts.map((d) => ({ id: d.id, label: d.name }));
+              } else if (q.lookupSource === 'art-centres') {
+                dynamicOptions = artCentres.map((c) => ({
+                  id: c.id,
+                  label: c.name,
+                }));
+              }
+
+              const selectOptions: SelectOption[] = dynamicOptions.map((opt) => ({
+                id: opt.id,
+                name: opt.label,
+              }));
+
+              const rawVal = draft.answers[q.id];
+              const stringVal = typeof rawVal === 'string' ? rawVal : undefined;
+              const arrayVal = Array.isArray(rawVal) ? rawVal : undefined;
+              const matrixVal =
+                typeof rawVal === 'object' && rawVal !== null && !Array.isArray(rawVal)
+                  ? (rawVal as Record<string, string>)
+                  : undefined;
 
               return (
                 <QuestionShell
-                  key={question.id}
-                  id={question.id}
-                  label={question.label}
-                  description={question.description}
-                  required={question.required}
+                  key={q.id}
+                  id={q.id}
+                  label={q.label}
+                  description={q.description}
+                  required={q.required}
                   error={err}
                 >
-                  {/* Single Choice Field */}
-                  {question.type === 'single' && (
+                  {q.type === 'single' && (
                     <SingleChoiceField
-                      id={question.id}
-                      options={
-                        question.carryForwardFrom
-                          ? (getCarryForwardOptions(question, draft.answers).map((id) => {
-                              // Lookup label from source question or fallback
-                              const sourceQ = formDef.sections
-                                .flatMap((s) => s.questions)
-                                .find((q) => q.id === question.carryForwardFrom);
-                              const opt = sourceQ?.options?.find((o) => o.id === id);
-                              return opt || { id, label: id };
-                            }))
-                          : question.options || []
-                      }
-                      value={val as string}
-                      onChange={(v) => handleAnswerChange(question.id, v)}
-                      otherSpecifyForOptionId={question.otherSpecifyForOptionId}
-                      otherSpecifyValue={otherVal}
-                      onOtherSpecifyChange={(t) => handleOtherSpecifyChange(question.id, t)}
+                      id={q.id}
+                      options={dynamicOptions}
+                      value={stringVal}
+                      onChange={(val) => handleAnswerChange(q.id, val)}
+                      otherSpecifyForOptionId={q.otherSpecifyForOptionId}
+                      otherSpecifyValue={draft.otherSpecifyValues?.[q.id]}
+                      onOtherSpecifyChange={(txt) => handleOtherSpecifyChange(q.id, txt)}
                       error={err}
                     />
                   )}
 
-                  {/* Multi Choice Field */}
-                  {question.type === 'multi' && (
+                  {q.type === 'multi' && (
                     <MultiChoiceField
-                      id={question.id}
-                      options={
-                        question.carryForwardFrom
-                          ? [
-                              ...(question.options?.filter((o) =>
-                                question.exclusiveOptionIds?.includes(o.id),
-                              ) || []),
-                              ...getCarryForwardOptions(question, draft.answers).map((id) => {
-                                const sourceQ = formDef.sections
-                                  .flatMap((s) => s.questions)
-                                  .find((q) => q.id === question.carryForwardFrom);
-                                const opt = sourceQ?.options?.find((o) => o.id === id);
-                                return opt || { id, label: id };
-                              }),
-                            ]
-                          : question.options || []
-                      }
-                      values={(val as string[]) || []}
-                      onChange={(v) => handleAnswerChange(question.id, v)}
-                      exclusiveOptionIds={question.exclusiveOptionIds}
-                      otherSpecifyForOptionId={question.otherSpecifyForOptionId}
-                      otherSpecifyValue={otherVal}
-                      onOtherSpecifyChange={(t) => handleOtherSpecifyChange(question.id, t)}
+                      id={q.id}
+                      options={dynamicOptions}
+                      values={arrayVal || []}
+                      exclusiveOptionIds={q.exclusiveOptionIds}
+                      onChange={(vals) => handleAnswerChange(q.id, vals)}
+                      otherSpecifyForOptionId={q.otherSpecifyForOptionId}
+                      otherSpecifyValue={draft.otherSpecifyValues?.[q.id]}
+                      onOtherSpecifyChange={(txt) => handleOtherSpecifyChange(q.id, txt)}
                       error={err}
                     />
                   )}
 
-                  {/* Cascading Searchable Selects / Open Input */}
-                  {question.type === 'select' && (
+                  {q.type === 'select' && (
                     <SearchableSelectField
-                      options={
-                        question.lookupSource === 'states'
-                          ? states
-                          : question.lookupSource === 'districts'
-                            ? districts
-                            : question.lookupSource === 'art_centres'
-                              ? artCentres
-                              : (question.options?.map((o) => ({ id: o.id, name: o.label })) || [])
-                      }
-                      value={val as string}
-                      onChange={(v) => handleAnswerChange(question.id, v)}
+                      id={q.id}
+                      options={selectOptions}
+                      value={stringVal}
+                      onChange={(val) => handleAnswerChange(q.id, val)}
                       placeholder={
-                        question.id === 'q1_state'
-                          ? 'Type or select State / Union Territory...'
-                          : question.id === 'q2_district'
-                            ? 'Type or select District...'
-                            : question.id === 'q3_art_centre'
-                              ? 'Type name of ART Centre...'
-                              : `Enter or select ${question.label}...`
+                        q.id === 'q2_district' && !selectedState
+                          ? 'Select a State in Q1 first...'
+                          : q.id === 'q3_art_centre' && !selectedDistrict
+                            ? 'Select a District in Q2 first...'
+                            : `Select ${q.label}...`
                       }
-                      allowCustomInput={true}
+                      disabled={
+                        (q.id === 'q2_district' && !selectedState) ||
+                        (q.id === 'q3_art_centre' && !selectedDistrict)
+                      }
                       error={err}
-                      disabled={false}
                     />
                   )}
 
-                  {/* Matrix Single Choice Field */}
-                  {question.type === 'matrix' && question.matrix && (
+                  {q.type === 'matrix' && q.matrix && (
                     <MatrixSingleChoiceField
-                      id={question.id}
-                      rows={question.matrix.rows}
-                      columns={question.matrix.columns}
-                      values={(val as Record<string, string>) || {}}
-                      onChange={(v) => handleAnswerChange(question.id, v)}
+                      id={q.id}
+                      rows={q.matrix.rows}
+                      columns={q.matrix.columns}
+                      values={matrixVal || {}}
+                      onChange={(matrixVals) => handleAnswerChange(q.id, matrixVals)}
                       error={err}
                     />
                   )}
 
-                  {/* Long Text Field */}
-                  {question.type === 'text' && (
+                  {q.type === 'text' && (
                     <LongTextField
-                      id={question.id}
-                      value={val as string}
-                      onChange={(v) => handleAnswerChange(question.id, v)}
-                      minCharCount={
-                        (question.validation?.find((v) => v.type === 'min_length')
-                          ?.value as number) || 10
-                      }
+                      id={q.id}
+                      value={stringVal || ''}
+                      onChange={(val) => handleAnswerChange(q.id, val)}
+                      placeholder="Enter detailed clinical or operational recommendations..."
                       error={err}
                     />
                   )}
@@ -654,25 +622,22 @@ export function FormRenderer({
             })}
           </div>
 
-          {/* Stepper Navigation Actions */}
-          <div className="flex items-center justify-between pt-6 border-t border-[hsl(215,18%,90%)]">
+          {/* Section Navigation Buttons */}
+          <div className="flex items-center justify-between pt-4 border-t border-[hsl(215,18%,88%)]">
             <Button
-              type="button"
               variant="outline"
               onClick={handlePrevSection}
               disabled={isFirstSection}
-              className="px-6"
+              className="px-5 font-semibold text-xs sm:text-sm"
             >
-              Back
+              Previous
             </Button>
 
             <Button
-              type="button"
               onClick={handleNextSection}
-              size="lg"
-              className="px-8 font-bold shadow"
+              className="px-6 font-bold text-xs sm:text-sm shadow-xs"
             >
-              {isLastSection ? 'Review & Submit' : 'Continue to Next Section'}
+              {isLastSection ? 'Review & Submit' : 'Next Section'}
             </Button>
           </div>
         </div>
