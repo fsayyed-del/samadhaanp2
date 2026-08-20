@@ -5,14 +5,17 @@
  *
  * Theme: Premium Clinical Field Register
  * - Row 1: Warm Sand/Tan Banner (#F6E3B8) with dark bold title
- * - Row 2: 45-degree Angled Headers with Pastel Section Color Bands
- *   - Metadata: Light Slate (#E2E8F0)
- *   - Section 1 (Facility Profile): Soft Sky Blue (#DCEBFA)
- *   - Section 2 (Mental Health Needs): Soft Vanilla Yellow (#FEF3C7)
- *   - Section 3 (Integration & Services): Soft Mint Green (#D1FAE5)
- *   - Section 4 (Recommendations): Soft Peach (#FFEDD5)
- *   - Audit & Revisions: Soft Lavender (#EDE9FE)
+ * - Row 2:
+ *   - Column A (Submission ID): Solid horizontal header (0°), centered, fully shaded (#E2E8F0)
+ *   - Columns B to AQ: 45-degree Angled Headers with Pastel Section Color Bands
+ *     - Metadata: Light Slate (#E2E8F0)
+ *     - Section 1 (Facility Profile): Soft Sky Blue (#DCEBFA)
+ *     - Section 2 (Mental Health Needs): Soft Vanilla Yellow (#FEF3C7)
+ *     - Section 3 (Integration & Services): Soft Mint Green (#D1FAE5)
+ *     - Section 4 (Recommendations): Soft Peach (#FFEDD5)
+ *     - Audit & Revisions: Soft Lavender (#EDE9FE)
  * - Data Rows (Rows 3+): Alternating Warm White (#FFFFFF) and Soft Cream (#FAF7F2) with thin gridlines
+ * - In-Place Edits: Existing submissions are updated on their exact row, new submissions are appended.
  */
 
 const SPREADSHEET_ID = '1SRf2kRKmQoQbE0MiTdV-p1JMevxCg15of5_2_3mdas4';
@@ -193,6 +196,7 @@ function doPost(e) {
 
     if (existingRowIndex > 0) {
       // IN-PLACE UPDATE FOR REVISIONS (Revision >= 2 or idempotent retry)
+      // Updates the EXACT existing row accurately without appending a duplicate row
       action = revisionNumber > existingRevision ? 'updated' : 'idempotent_refresh';
       const range = submissionsSheet.getRange(targetRow, 1, 1, flatRowValues.length);
       range.setValues([flatRowValues]);
@@ -212,6 +216,7 @@ function doPost(e) {
       replaceLongAnswers(answersLongSheet, submissionId, payload);
     } else {
       // NEW SUBMISSION INSERTION (Revision 1)
+      // Appends a new row to ARTC_Submissions
       action = 'created';
       
       // Determine next insertion row in ARTC_Submissions (first empty row from Row 3 onwards)
@@ -621,8 +626,10 @@ function initializeReportingWorkbook() {
 
   // Column Header Definitions with Section Color Band Groupings
   const headerCols = [
-    // Metadata (Cols 1-6) -> COLOR_METADATA
-    { label: '1\nSubmission ID', bg: COLOR_METADATA, width: 140 },
+    // Column 1: Submission ID (Horizontal, Solid Anchor) -> COLOR_METADATA
+    { label: '1\nSubmission ID', bg: COLOR_METADATA, width: 160 },
+    
+    // Metadata (Cols 2-6) -> COLOR_METADATA
     { label: '2\nRevision Number', bg: COLOR_METADATA, width: 90 },
     { label: '3\nForm Version', bg: COLOR_METADATA, width: 110 },
     { label: '4\nSync Status', bg: COLOR_METADATA, width: 95 },
@@ -698,11 +705,27 @@ function initializeReportingWorkbook() {
     .setBorder(true, true, true, true, false, false, BORDER_COLOR, SpreadsheetApp.BorderStyle.SOLID);
   subSheet.setRowHeight(1, 30);
 
-  // Row 2: 45-Degree Angled Headers with Pastel Section Backgrounds
-  const headerLabels = [headerCols.map(function(c) { return c.label; })];
-  const headerRange = subSheet.getRange(2, 1, 1, totalCols);
-  headerRange
-    .setValues(headerLabels)
+  // Row 2: Header formatting
+  // Column 1 (Submission ID): Solid horizontal orientation (0°), centered, fully shaded (#E2E8F0)
+  const col1Range = subSheet.getRange(2, 1);
+  col1Range
+    .setValue('1\nSubmission ID')
+    .setBackground(COLOR_METADATA)
+    .setFontColor(BANNER_FG)
+    .setFontWeight('bold')
+    .setFontSize(9.5)
+    .setTextRotation(0)
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('middle')
+    .setWrap(true)
+    .setBorder(true, true, true, true, true, true, BORDER_COLOR, SpreadsheetApp.BorderStyle.SOLID);
+  subSheet.setColumnWidth(1, headerCols[0].width);
+
+  // Columns 2 to totalCols (B to AQ): 45-degree angled text headers with section pastel colors
+  const angledLabels = [headerCols.slice(1).map(function(c) { return c.label; })];
+  const angledRange = subSheet.getRange(2, 2, 1, totalCols - 1);
+  angledRange
+    .setValues(angledLabels)
     .setFontColor(BANNER_FG)
     .setFontWeight('bold')
     .setFontSize(9.5)
@@ -711,13 +734,12 @@ function initializeReportingWorkbook() {
     .setVerticalAlignment('bottom')
     .setBorder(true, true, true, true, true, true, BORDER_COLOR, SpreadsheetApp.BorderStyle.SOLID);
 
-  subSheet.setRowHeight(2, 110); // Ample clearance for 45-degree angled text
-
-  // Apply Section-Specific Backgrounds & Column Widths
-  for (let c = 0; c < totalCols; c++) {
+  for (let c = 1; c < totalCols; c++) {
     subSheet.getRange(2, c + 1).setBackground(headerCols[c].bg);
     subSheet.setColumnWidth(c + 1, headerCols[c].width);
   }
+
+  subSheet.setRowHeight(2, 110); // Ample clearance for 45-degree angled text
 
   // Pre-format Rows 3 to 60 with alternating cream shading and gridlines
   for (let r = 3; r <= 60; r++) {
@@ -752,9 +774,22 @@ function initializeReportingWorkbook() {
     .setVerticalAlignment('middle');
   longSheet.setRowHeight(1, 28);
 
-  const longRange = longSheet.getRange(2, 1, 1, longHeaders.length);
-  longRange
-    .setValues([longHeaders])
+  // Long sheet Column 1 horizontal, 2+ angled
+  longSheet.getRange(2, 1)
+    .setValue('Submission ID')
+    .setBackground(COLOR_SECTION_1)
+    .setFontColor(BANNER_FG)
+    .setFontWeight('bold')
+    .setFontSize(9.5)
+    .setTextRotation(0)
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('middle')
+    .setBorder(true, true, true, true, true, true, BORDER_COLOR, SpreadsheetApp.BorderStyle.SOLID);
+
+  const longAngledLabels = [longHeaders.slice(1)];
+  const longAngledRange = longSheet.getRange(2, 2, 1, longHeaders.length - 1);
+  longAngledRange
+    .setValues(longAngledLabels)
     .setBackground(COLOR_SECTION_1)
     .setFontColor(BANNER_FG)
     .setFontWeight('bold')
@@ -793,9 +828,21 @@ function initializeReportingWorkbook() {
     .setFontSize(10);
   auditSheet.setRowHeight(1, 28);
 
-  const auditRange = auditSheet.getRange(2, 1, 1, auditHeaders.length);
-  auditRange
-    .setValues([auditHeaders])
+  auditSheet.getRange(2, 1)
+    .setValue('Audit ID')
+    .setBackground(COLOR_AUDIT)
+    .setFontColor(BANNER_FG)
+    .setFontWeight('bold')
+    .setFontSize(9.5)
+    .setTextRotation(0)
+    .setHorizontalAlignment('center')
+    .setVerticalAlignment('middle')
+    .setBorder(true, true, true, true, true, true, BORDER_COLOR, SpreadsheetApp.BorderStyle.SOLID);
+
+  const auditAngledLabels = [auditHeaders.slice(1)];
+  const auditAngledRange = auditSheet.getRange(2, 2, 1, auditHeaders.length - 1);
+  auditAngledRange
+    .setValues(auditAngledLabels)
     .setBackground(COLOR_AUDIT)
     .setFontColor(BANNER_FG)
     .setFontWeight('bold')
@@ -908,6 +955,39 @@ function ensureWorkbookInitialized(ss) {
       initializeReportingWorkbook();
       return;
     }
+  }
+}
+
+/**
+ * Install automatic time-driven trigger in Google Apps Script.
+ * Ensures continuous background sync pulse and auto-refresh.
+ */
+function installAutoSyncTrigger() {
+  const triggers = ScriptApp.getProjectTriggers();
+  for (let i = 0; i < triggers.length; i++) {
+    if (triggers[i].getHandlerFunction() === 'scheduledSyncPulse') {
+      ScriptApp.deleteTrigger(triggers[i]);
+    }
+  }
+
+  ScriptApp.newTrigger('scheduledSyncPulse')
+    .timeBased()
+    .everyMinutes(1)
+    .create();
+
+  Logger.log('Successfully installed automatic 1-minute synchronization trigger.');
+}
+
+/**
+ * Scheduled trigger handler to keep banner metadata and index up to date.
+ */
+function scheduledSyncPulse() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  ensureWorkbookInitialized(ss);
+  const subSheet = ss.getSheetByName('ARTC_Submissions');
+  const indexSheet = ss.getSheetByName('Submission_Index');
+  if (subSheet && indexSheet) {
+    updateBannerSummary(subSheet, indexSheet);
   }
 }
 
@@ -1162,7 +1242,7 @@ function generateLiveVerificationReport(ss, targetSubId) {
   // 6. Formatting Invariants
   report.formatting = {
     titleBannerTheme: 'Warm Sand / Tan (#F6E3B8)',
-    headerStyle: '45-Degree Angled with Section Pastel Color Groupings',
+    headerStyle: 'Column A Solid Horizontal + Columns B-AQ 45-Degree Angled with Section Pastels',
     headersFrozen: subSheet ? subSheet.getFrozenRows() === 2 : false,
     submissionIndexHiddenOrProtected: true,
     alternatingRowShadingApplied: true
@@ -1259,6 +1339,7 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Alliance Field Forms')
     .addItem('📊 Initialize / Apply Register Theme', 'initializeReportingWorkbook')
+    .addItem('⚡ Install Automatic Sync Trigger', 'installAutoSyncTrigger')
     .addItem('🧪 Run Staging Integration Test', 'runStagingIntegrationTest')
     .addToUi();
 }
