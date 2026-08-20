@@ -1,9 +1,25 @@
 import type { SyncHealthResponse } from '@aff/contracts';
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  '';
+/**
+ * Returns the active API base URL.
+ * Priority:
+ * 1. User-customized URL in localStorage ('aff_api_endpoint')
+ * 2. NEXT_PUBLIC_API_BASE_URL / NEXT_PUBLIC_API_URL
+ * 3. Default production fallback ('https://tb-engine.allianceindia.org')
+ */
+export function getApiBaseUrl(): string {
+  if (typeof window !== 'undefined') {
+    const saved = localStorage.getItem('aff_api_endpoint');
+    if (saved && saved.trim()) {
+      return saved.trim().replace(/\/+$/, '');
+    }
+  }
+  const envUrl = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.NEXT_PUBLIC_API_URL;
+  if (envUrl && envUrl.trim()) {
+    return envUrl.trim().replace(/\/+$/, '');
+  }
+  return 'https://tb-engine.allianceindia.org';
+}
 
 export interface ReachabilityResult {
   isReachable: boolean;
@@ -13,12 +29,11 @@ export interface ReachabilityResult {
 
 /**
  * Actively checks whether the authoritative API server is reachable.
- * In UI Preview Mode (empty API_BASE), holds local queue and disables external requests.
  */
-export async function checkApiReachability(timeoutMs = 4000): Promise<ReachabilityResult> {
-  // UI Preview Mode - No external sync attempts
-  if (!API_BASE) {
-    return { isReachable: false, error: 'UI Preview Mode — backend sync disabled' };
+export async function checkApiReachability(timeoutMs = 5000): Promise<ReachabilityResult> {
+  const apiBase = getApiBaseUrl();
+  if (!apiBase) {
+    return { isReachable: false, error: 'No backend API URL configured' };
   }
 
   // Quick pre-check
@@ -30,7 +45,7 @@ export async function checkApiReachability(timeoutMs = 4000): Promise<Reachabili
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetch(`${API_BASE}/v1/sync/health`, {
+    const res = await fetch(`${apiBase}/v1/sync/health`, {
       method: 'GET',
       headers: {
         Accept: 'application/json',

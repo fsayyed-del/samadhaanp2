@@ -1,13 +1,8 @@
 import { db } from '../db/database';
-import { checkApiReachability } from './reachability';
+import { checkApiReachability, getApiBaseUrl } from './reachability';
 import { calculateBackoffWithJitter } from './backoff';
 import type { SubmissionQueueItem } from '@aff/form-schema';
 import type { SubmissionResponse } from '@aff/contracts';
-
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  '';
 
 export class ClientSyncEngine {
   private static isSyncing = false;
@@ -92,7 +87,8 @@ export class ClientSyncEngine {
         },
       };
 
-      const res = await fetch(`${API_BASE}/v1/submissions`, {
+      const apiBase = getApiBaseUrl();
+      const res = await fetch(`${apiBase}/v1/submissions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

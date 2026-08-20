@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Card, Button, Badge } from '@aff/ui';
+import { Card, Button } from '@aff/ui';
 import { DraftCard } from './DraftCard';
 import { DraftService } from '../lib/drafts/draft-service';
 import { SubmissionService } from '../lib/sync/submission-service';
@@ -58,13 +58,6 @@ export function FormLibrary({
       <Card className="p-6 md:p-8 bg-white border border-[hsl(215,18%,82%)] shadow-sm space-y-6">
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-[hsl(215,18%,90%)] pb-6">
           <div className="space-y-2 max-w-2xl">
-            <div className="flex items-center gap-2">
-              <Badge status="synced">Published & Available Offline</Badge>
-              <span className="text-xs font-mono text-[hsl(215,12%,45%)] font-semibold">
-                v{ArtCentreSurveyV1.version}
-              </span>
-            </div>
-
             <h2 className="text-lg md:text-xl font-bold text-[hsl(220,15%,15%)] leading-snug">
               {ArtCentreSurveyV1.title}
             </h2>

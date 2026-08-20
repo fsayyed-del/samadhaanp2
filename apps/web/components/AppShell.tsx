@@ -19,17 +19,17 @@ function NavigationHeader() {
 
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-[hsl(215,18%,88%)] shadow-xs">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-        {/* Brand */}
-        <Link href="/" className="flex items-center gap-2.5 focus:outline-hidden">
-          <div className="w-8 h-8 rounded-lg bg-[hsl(210,80%,45%)] flex items-center justify-center text-white font-bold text-sm shadow-xs">
-            AF
-          </div>
-          <div>
-            <span className="font-bold text-sm text-[hsl(220,15%,15%)] leading-none block">
-              Alliance Field Forms
-            </span>
-            <span className="text-[10px] text-[hsl(215,12%,45%)] leading-none block mt-0.5 font-medium">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        {/* Brand: Official Alliance India Logo in Golden Ratio Proportions */}
+        <Link href="/" className="flex items-center gap-3 focus:outline-hidden group" aria-label="Alliance India">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/alliance-india-logo.png"
+            alt="Alliance India"
+            className="h-10 sm:h-11 w-auto object-contain transition-transform group-hover:scale-105"
+          />
+          <div className="hidden sm:block pl-3 border-l border-[hsl(215,18%,85%)]">
+            <span className="text-xs text-[hsl(215,12%,40%)] leading-tight block font-semibold">
               ART Centre Mental Health Assessment
             </span>
           </div>
@@ -90,7 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 md:p-8">{children}</main>
 
         <footer className="py-4 border-t border-[hsl(215,18%,88%)] text-center text-[11px] text-[hsl(215,12%,50%)]">
-          <p>Alliance Field Forms • NACO ART Centre Mental Health Needs Assessment Platform</p>
+          <p>Alliance India • NACO ART Centre Mental Health Needs Assessment Platform</p>
         </footer>
       </div>
     </AuthProvider>
