@@ -1,3 +1,5 @@
+'use client';
+
 import * as React from 'react';
 import { cn } from '@aff/ui';
 import type { MatrixRow, MatrixColumn } from '@aff/form-schema';
@@ -26,57 +28,128 @@ export function MatrixSingleChoiceField({
   };
 
   const completedRowCount = rows.filter((r) => Boolean(values[r.id])).length;
-  const allCompleted = completedRowCount === rows.length;
+  const totalRows = rows.length;
+  const allCompleted = completedRowCount === totalRows;
+  const progressPercent = Math.round((completedRowCount / totalRows) * 100);
 
   return (
-    <div className="space-y-4">
-      {/* Progress pill for matrix completion */}
-      <div className="flex items-center justify-between text-xs px-3 py-1.5 rounded bg-[hsl(215,20%,94%)] text-[hsl(220,15%,25%)]">
-        <span className="font-medium">Completed rows:</span>
-        <span
-          className={cn(
-            'font-bold tabular-nums',
-            allCompleted ? 'text-[hsl(145,65%,30%)]' : 'text-[hsl(210,80%,40%)]',
-          )}
-        >
-          {completedRowCount} of {rows.length}
-        </span>
+    <div className="space-y-4 w-full overflow-hidden">
+      {/* Progress & Status Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-[hsl(215,25%,97%)] border border-[hsl(215,18%,88%)] shadow-2xs">
+        <div className="flex items-center gap-2.5">
+          <div
+            className={cn(
+              'w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold transition-all duration-300',
+              allCompleted
+                ? 'bg-[hsl(145,65%,38%)] text-white shadow-xs'
+                : 'bg-[hsl(210,80%,45%)] text-white shadow-xs',
+            )}
+          >
+            {allCompleted ? (
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+              </svg>
+            ) : (
+              <span className="tabular-nums">{completedRowCount}</span>
+            )}
+          </div>
+          <div>
+            <span className="text-xs font-bold text-[hsl(220,15%,20%)] block leading-tight">
+              Evaluation Progress
+            </span>
+            <span className="text-[11px] text-[hsl(215,12%,45%)] leading-tight">
+              {allCompleted
+                ? 'All outcomes evaluated'
+                : `${totalRows - completedRowCount} remaining outcome${totalRows - completedRowCount > 1 ? 's' : ''} to rate`}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <div className="w-24 sm:w-32 bg-[hsl(215,18%,88%)] h-2 rounded-full overflow-hidden">
+            <div
+              className={cn(
+                'h-full rounded-full transition-all duration-300 ease-out',
+                allCompleted ? 'bg-[hsl(145,65%,40%)]' : 'bg-[hsl(210,80%,45%)]',
+              )}
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+          <span
+            className={cn(
+              'text-xs font-extrabold tabular-nums px-2 py-0.5 rounded-md border',
+              allCompleted
+                ? 'bg-[hsl(145,60%,94%)] text-[hsl(145,65%,28%)] border-[hsl(145,50%,80%)]'
+                : 'bg-white text-[hsl(210,80%,40%)] border-[hsl(215,18%,85%)]',
+            )}
+          >
+            {completedRowCount}/{totalRows}
+          </span>
+        </div>
       </div>
 
-      {/* Mobile-first Stacked Card Layout (< 768px) */}
-      <div className="space-y-3.5 md:hidden">
-        {rows.map((row) => {
+      {/* Responsive Matrix Row Cards (No Horizontal Scrollbar, Pixel-Perfect Fluid Layout) */}
+      <div className="space-y-3.5 w-full">
+        {rows.map((row, rowIdx) => {
           const selectedColId = values[row.id];
           const isRowAnswered = Boolean(selectedColId);
+          const selectedCol = columns.find((c) => c.id === selectedColId);
 
           return (
             <div
               key={row.id}
               className={cn(
-                'p-3.5 rounded-lg border transition-colors space-y-2.5',
+                'rounded-xl border transition-all duration-200 p-4 sm:p-5 space-y-3.5 w-full bg-white',
                 isRowAnswered
-                  ? 'border-[hsl(215,18%,82%)] bg-[hsl(215,20%,99%)]'
-                  : 'border-[hsl(38,80%,75%)]/70 bg-[hsl(38,100%,99%)]',
+                  ? 'border-[hsl(215,18%,86%)] shadow-2xs hover:border-[hsl(210,80%,65%)]'
+                  : 'border-[hsl(38,70%,80%)] bg-[hsl(38,100%,99.5%)] shadow-2xs ring-1 ring-[hsl(38,80%,65%)]/20',
               )}
             >
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-bold text-[hsl(220,15%,20%)] leading-snug">
-                  {row.label}
-                </span>
-                {isRowAnswered ? (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[hsl(145,60%,92%)] text-[hsl(145,65%,25%)] flex-shrink-0">
-                    Done
+              {/* Row Header */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <span
+                    className={cn(
+                      'w-5 h-5 rounded-md text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5',
+                      isRowAnswered
+                        ? 'bg-[hsl(210,80%,94%)] text-[hsl(210,80%,38%)]'
+                        : 'bg-[hsl(38,90%,90%)] text-[hsl(38,92%,30%)]',
+                    )}
+                  >
+                    {rowIdx + 1}
                   </span>
-                ) : (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[hsl(38,90%,90%)] text-[hsl(38,92%,25%)] flex-shrink-0">
-                    Required
-                  </span>
-                )}
+                  <div className="space-y-0.5 min-w-0">
+                    <h4 className="text-sm sm:text-base font-bold text-[hsl(220,15%,15%)] leading-snug break-words">
+                      {row.label}
+                    </h4>
+                    {selectedCol && (
+                      <p className="text-xs text-[hsl(210,80%,42%)] font-semibold flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[hsl(210,80%,45%)]" />
+                        Selected: <span className="underline underline-offset-2">{selectedCol.label}</span>
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="shrink-0">
+                  {isRowAnswered ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-[hsl(145,60%,93%)] text-[hsl(145,65%,25%)] border border-[hsl(145,50%,80%)]">
+                      <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                      </svg>
+                      Rated
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[hsl(38,90%,90%)] text-[hsl(38,92%,25%)] border border-[hsl(38,80%,75%)] animate-pulse">
+                      Required
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {/* Stacked Options */}
-              <div className="grid grid-cols-1 gap-1.5 pt-1">
-                {columns.map((col) => {
+              {/* Options Grid (Fluid, 0 horizontal scroll, perfectly balanced responsive columns) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pt-1 w-full">
+                {columns.map((col, colIdx) => {
                   const isSelected = selectedColId === col.id;
                   const optionInputId = `${id}-${row.id}-${col.id}`;
 
@@ -85,10 +158,10 @@ export function MatrixSingleChoiceField({
                       key={col.id}
                       htmlFor={optionInputId}
                       className={cn(
-                        'flex items-center gap-2.5 px-3 py-2.5 rounded-md border text-xs cursor-pointer select-none transition-all min-h-[44px]',
+                        'relative flex items-center justify-between p-3 rounded-lg border text-xs sm:text-[13px] cursor-pointer select-none transition-all duration-150 min-h-[44px]',
                         isSelected
-                          ? 'border-[hsl(210,80%,45%)] bg-[hsl(210,80%,45%)] text-white font-semibold shadow-sm'
-                          : 'border-[hsl(215,18%,85%)] bg-white text-[hsl(220,15%,20%)] hover:bg-[hsl(215,20%,95%)]',
+                          ? 'border-[hsl(210,80%,45%)] bg-[hsl(210,80%,45%)] text-white font-bold shadow-xs ring-2 ring-[hsl(210,80%,45%)]/25'
+                          : 'border-[hsl(215,18%,86%)] bg-[hsl(215,20%,99%)] text-[hsl(220,15%,22%)] hover:bg-[hsl(215,20%,95%)] hover:border-[hsl(215,18%,75%)] active:scale-[0.99]',
                       )}
                     >
                       <input
@@ -100,20 +173,31 @@ export function MatrixSingleChoiceField({
                         onChange={() => handleSelect(row.id, col.id)}
                         className="sr-only"
                       />
-                      <div
-                        className={cn(
-                          'w-4 h-4 rounded-full border flex items-center justify-center flex-shrink-0',
-                          isSelected
-                            ? 'border-white bg-white'
-                            : 'border-[hsl(215,18%,70%)] bg-white',
-                        )}
-                        aria-hidden="true"
-                      >
-                        {isSelected && (
-                          <div className="w-1.5 h-1.5 rounded-full bg-[hsl(210,80%,45%)]" />
-                        )}
+
+                      <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                        <span
+                          className={cn(
+                            'w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors',
+                            isSelected
+                              ? 'border-white bg-white text-[hsl(210,80%,45%)]'
+                              : 'border-[hsl(215,18%,65%)] bg-white',
+                          )}
+                        >
+                          {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-[hsl(210,80%,45%)]" />}
+                        </span>
+                        <span className="leading-snug break-words">{col.label}</span>
                       </div>
-                      <span className="truncate">{col.label}</span>
+
+                      <span
+                        className={cn(
+                          'text-[10px] font-mono shrink-0 px-1.5 py-0.5 rounded',
+                          isSelected
+                            ? 'bg-white/20 text-white font-bold'
+                            : 'bg-[hsl(215,18%,92%)] text-[hsl(215,12%,45%)]',
+                        )}
+                      >
+                        {colIdx + 1}
+                      </span>
                     </label>
                   );
                 })}
@@ -121,80 +205,6 @@ export function MatrixSingleChoiceField({
             </div>
           );
         })}
-      </div>
-
-      {/* Desktop Grid Layout (>= 768px) */}
-      <div className="hidden md:block overflow-x-auto border border-[hsl(215,18%,85%)] rounded-lg shadow-sm">
-        <table className="w-full text-left text-xs border-collapse bg-white">
-          <thead>
-            <tr className="bg-[hsl(215,20%,95%)] border-b border-[hsl(215,18%,85%)]">
-              <th className="p-3.5 font-bold text-[hsl(220,15%,20%)] max-w-[280px]">Item</th>
-              {columns.map((col) => (
-                <th
-                  key={col.id}
-                  className="p-3.5 text-center font-bold text-[hsl(220,15%,25%)] min-w-[110px]"
-                >
-                  {col.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[hsl(215,18%,90%)]">
-            {rows.map((row, idx) => {
-              const selectedColId = values[row.id];
-              return (
-                <tr
-                  key={row.id}
-                  className={cn(
-                    'transition-colors',
-                    idx % 2 === 0 ? 'bg-white' : 'bg-[hsl(215,20%,99%)]',
-                    selectedColId ? 'hover:bg-[hsl(215,20%,97%)]' : 'bg-[hsl(38,100%,99.5%)]',
-                  )}
-                >
-                  <td className="p-3.5 font-medium text-[hsl(220,15%,20%)] leading-snug">
-                    {row.label}
-                  </td>
-                  {columns.map((col) => {
-                    const isSelected = selectedColId === col.id;
-                    const desktopInputId = `${id}-dt-${row.id}-${col.id}`;
-
-                    return (
-                      <td key={col.id} className="p-2 text-center">
-                        <label
-                          htmlFor={desktopInputId}
-                          className={cn(
-                            'inline-flex items-center justify-center p-2 rounded cursor-pointer transition-all w-full min-h-[38px]',
-                            isSelected
-                              ? 'bg-[hsl(210,80%,45%)] text-white font-bold'
-                              : 'hover:bg-[hsl(215,20%,92%)] text-[hsl(220,15%,40%)]',
-                          )}
-                        >
-                          <input
-                            id={desktopInputId}
-                            type="radio"
-                            name={`${id}-dt-${row.id}`}
-                            value={col.id}
-                            checked={isSelected}
-                            onChange={() => handleSelect(row.id, col.id)}
-                            className="sr-only"
-                          />
-                          <div
-                            className={cn(
-                              'w-4 h-4 rounded-full border-2 flex items-center justify-center',
-                              isSelected ? 'border-white' : 'border-[hsl(215,18%,65%)]',
-                            )}
-                          >
-                            {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
-                          </div>
-                        </label>
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
       </div>
     </div>
   );
