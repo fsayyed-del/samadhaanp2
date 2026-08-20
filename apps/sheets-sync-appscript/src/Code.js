@@ -303,9 +303,9 @@ function formatSubmissionsRow(payload) {
   const others = payload.otherSpecifyValues || {};
   const isRevision = (payload.revisionNumber || 1) > 1;
 
-  const q1_state = answers.q1_state || others.q1_state || '';
-  const q2_district = answers.q2_district || others.q2_district || '';
-  const q3_art_centre = answers.q3_art_centre || others.q3_art_centre || '';
+  const q1_state = formatSingleLabel(answers.q1_state || others.q1_state || '');
+  const q2_district = formatSingleLabel(answers.q2_district || others.q2_district || '');
+  const q3_art_centre = formatSingleLabel(answers.q3_art_centre || others.q3_art_centre || '');
   const q4_role = formatSingleLabel(answers.q4_role);
   const q4_role_other = others.q4_role || '';
   const q5_prevalence = formatSingleLabel(answers.q5_prevalence);
@@ -1251,82 +1251,207 @@ function generateLiveVerificationReport(ss, targetSubId) {
   return report;
 }
 
+const ALL_CANONICAL_LABELS = {
+  // Q1 States / UTs
+  state_ap: 'Andhra Pradesh',
+  state_ar: 'Arunachal Pradesh',
+  state_as: 'Assam',
+  state_br: 'Bihar',
+  state_cg: 'Chhattisgarh',
+  state_ch: 'Chandigarh',
+  state_dl: 'Delhi (NCT)',
+  state_ga: 'Goa',
+  state_gj: 'Gujarat',
+  state_hr: 'Haryana',
+  state_hp: 'Himachal Pradesh',
+  state_jk: 'Jammu & Kashmir',
+  state_jh: 'Jharkhand',
+  state_ka: 'Karnataka',
+  state_kl: 'Kerala',
+  state_la: 'Ladakh',
+  state_mp: 'Madhya Pradesh',
+  state_mh: 'Maharashtra',
+  state_mn: 'Manipur',
+  state_ml: 'Meghalaya',
+  state_mz: 'Mizoram',
+  state_nl: 'Nagaland',
+  state_od: 'Odisha',
+  state_py: 'Puducherry',
+  state_pb: 'Punjab',
+  state_rj: 'Rajasthan',
+  state_sk: 'Sikkim',
+  state_tn: 'Tamil Nadu',
+  state_ts: 'Telangana',
+  state_tr: 'Tripura',
+  state_up: 'Uttar Pradesh',
+  state_uk: 'Uttarakhand',
+  state_wb: 'West Bengal',
+  state_an: 'Andaman & Nicobar Islands',
+  state_dn: 'Dadra & Nagar Haveli and Daman & Diu',
+  state_ld: 'Lakshadweep',
+  state_other: 'Other State / UT (Please specify)',
+
+  // Consent
+  agree: 'I agree to voluntarily participate in this survey',
+  decline: 'I do not agree to participate',
+
+  // Q4 Current Role
+  doctor: 'Doctor (SMO/MO)',
+  counsellor: 'ART Counsellor',
+  other: 'Other (Please specify)',
+
+  // Q5 Prevalence
+  very_common: 'Very common (81–100%)',
+  common: 'Common (61–80%)',
+  moderately_common: 'Moderately common (41–60%)',
+  uncommon: 'Uncommon (21–40%)',
+  rare_never: 'Rare/Never (0–20%)',
+  unable_to_estimate: 'Unable to estimate',
+
+  // Q6 Conditions
+  depression: 'Depression',
+  anxiety_panic: 'Anxiety or panic disorders',
+  schizophrenia: 'Schizophrenia',
+  bipolar: 'Bipolar disorder',
+  adhd: 'Attention-deficit/hyperactivity disorder (ADHD)',
+  epilepsy: 'Epilepsy',
+  dementia: "Dementia, including Alzheimer's disease",
+  suicidal_thoughts: 'Suicidal thoughts or self-harm concerns',
+  alcohol_substance_disorders: 'Alcohol and other substance-use disorders',
+  stigma_discrimination: 'HIV-related stigma or discrimination',
+
+  // Q7 Specialised
+  none_of_selected: 'None of the selected concerns require expert/specialised support',
+
+  // Q8 Vulnerable Groups
+  adolescents_young_adults: 'Adolescents and young adults',
+  women: 'Women',
+  men: 'Men',
+  transgender_people: 'Transgender people',
+  msm: 'Men who have sex with men (MSM)',
+  pwid: 'People who inject drugs (PWID)',
+  sex_workers: 'Sex workers',
+  migrants_mobile_populations: 'Migrants or mobile populations',
+  newly_diagnosed_plhiv: 'Newly diagnosed PLHIV',
+  long_term_art_clients: 'Long-term ART clients',
+  clients_treatment_failure: 'Clients experiencing treatment failure',
+  clients_advanced_hiv: 'Clients with advanced HIV disease',
+  pregnant_postpartum_women: 'Pregnant or postpartum women',
+  older_adults_50_plus: 'Older adults (50 years and above)',
+  clients_experiencing_violence: 'Clients experiencing violence',
+
+  // Q9 Care Journey Points
+  at_after_hiv_diagnosis: 'At or immediately after HIV diagnosis',
+  art_initiation_early_phase: 'ART initiation or early phase of ART',
+  routine_long_term_care: 'Routine long-term HIV care',
+  suspected_confirmed_failure: 'Suspected or confirmed treatment failure',
+  advanced_hiv_deterioration: 'Advanced HIV disease or clinical deterioration',
+  pregnancy_postpartum_period: 'Pregnancy or postpartum period',
+  adolescence_transition: 'Adolescence or transition to adult care',
+  status_disclosure_events: 'HIV status disclosure-related events',
+  major_crises: 'Major family, social, or economic crises',
+
+  // Q10 Impact Matrix Columns
+  col_no_impact: 'No impact (1)',
+  col_slight_impact: 'Slight impact (2)',
+  col_moderate_impact: 'Moderate impact (3)',
+  col_major_impact: 'Major impact (4)',
+  col_very_major_impact: 'Very major impact (5)',
+  col_unable_to_assess: 'Unable to assess',
+
+  // Q11 Identification Approaches
+  routine_clinical_enquiry_doctor: 'Routine clinical enquiry by a doctor',
+  assessment_by_art_counsellor: 'Assessment by an ART Counsellor',
+  routine_use_screening_tool: 'Routine use of a structured screening tool',
+  formal_psychiatric_assessment: 'Formal psychiatric or mental health assessment',
+  client_self_report: 'Client self-report or unsolicited disclosure',
+  concerns_when_apparent: 'Concerns are identified only when they become apparent',
+  no_routine_approach: 'No routine or standardised approach is in place',
+
+  // Q12 Screening Tools
+  phq_2: 'PHQ-2',
+  phq_9: 'PHQ-9',
+  gad_2: 'GAD-2',
+  gad_7: 'GAD-7',
+  audit: 'AUDIT',
+  srq_20: 'SRQ-20',
+  ghq: 'GHQ',
+  none: 'None',
+
+  // Q13 Confidence Columns
+  col_not_confident: 'Not at all confident (1)',
+  col_slightly_confident: 'Slightly confident (2)',
+  col_moderately_confident: 'Moderately confident (3)',
+  col_very_confident: 'Very confident (4)',
+  col_extremely_confident: 'Extremely confident (5)',
+  col_not_part_of_role: 'Not part of my role',
+
+  // Q14 Service Adequacy
+  highly_adequate: 'Highly adequate',
+  adequate: 'Adequate',
+  inadequate: 'Inadequate',
+  no_services_available: 'No mental health services available',
+
+  // Q15 Referral Pathways
+  formal_documented_pathway: 'A formal, documented referral pathway is available',
+  informal_ad_hoc_arrangements: 'Informal or ad hoc referral arrangements are used',
+  no_referral_mechanism: 'No referral mechanism is available',
+  dont_know: "Don't know",
+
+  // Q16 Feedback Frequency
+  routinely_received: 'Routinely received',
+  sometimes_received: 'Sometimes received',
+  never_received: 'Never received',
+  not_applicable: 'Not applicable',
+
+  // Q17 & Q18 Referral Destinations
+  dmhp_services: 'District Mental Health Programme (DMHP) services',
+  medical_college_govt_hospital_psychiatry: 'Psychiatry Department at a Medical College or other government hospital',
+  govt_deaddiction_centre: 'Government de-addiction centre or substance-use treatment service',
+  private_psychiatrist_psychologist: 'Private psychiatrist or psychologist',
+  ngo_cbo: 'NGO or Community-Based Organisation (CBO)',
+  tele_mental_health_service: 'Tele-Mental Health Service (for example, Tele-MANAS)',
+  no_referral_available: 'No referral destination is currently available'
+};
+
 /**
  * Helpers for Human-Readable Labels
  */
 function formatSingleLabel(code) {
   if (!code) return '';
-  const labels = {
-    doctor: 'Doctor (SMO/MO)',
-    counsellor: 'ART Counsellor',
-    other: 'Other',
-    very_common: 'Very common (81–100%)',
-    common: 'Common (61–80%)',
-    moderately_common: 'Moderately common (41–60%)',
-    infrequent: 'Infrequent (21–40%)',
-    rare: 'Rare (0–20%)',
-    depression: 'Depression / low mood',
-    anxiety_panic: 'Anxiety / panic symptoms',
-    psychological_distress: 'Adjustment disorder / acute distress',
-    severe_mental_disorders: 'Severe mental illness (e.g. Psychosis, Bipolar)',
-    alcohol_substance_disorders: 'Alcohol and other substance use concerns',
-    suicide_risk: 'Suicide risk / self-harm concerns',
-    neurocognitive_concerns: 'Neurocognitive concerns / memory impairment',
-    none: 'None / no significant concerns identified',
-    adolescents_young_adults: 'Adolescents and young adults (10–24 years)',
-    pregnant_postpartum_women: 'Pregnant and postpartum women',
-    key_populations: 'Key populations (e.g. FSW, MSM, TG persons, PWID)',
-    elderly_plhiv: 'Elderly PLHIV (50+ years)',
-    newly_diagnosed: 'Newly diagnosed individuals',
-    second_line_failure: 'Individuals with treatment failure / second-line ART',
-    art_initiation_early_phase: 'At ART initiation / early treatment phase (first 6 months)',
-    routine_long_term_care: 'During routine long-term ART visits',
-    adherence_challenges: 'When adherence drops or treatment fatigue emerges',
-    regimen_switch: 'At treatment failure or regimen switch',
-    comorbidities_developing: 'When physical co-morbidities arise (e.g. TB, NCDs)',
-    disclosure_milestones: 'Around disclosure or major life transition events',
-    adequate: 'Adequate — generally meets the needs of patients',
-    partially_adequate: 'Partially adequate — some needs are met but gaps exist',
-    inadequate: 'Inadequate — substantial gaps in meeting patient needs',
-    formal_documented_pathway: 'Yes, formal documented referral pathway exists',
-    informal_ad_hoc: 'Informal / ad-hoc referral arrangement exists',
-    no_referral_pathway: 'No referral pathway exists',
-    routinely_received: 'Routinely received (most of the time)',
-    sometimes_received: 'Sometimes received',
-    rarely_never: 'Rarely / Never received',
-    dmhp_services: 'District Mental Health Programme (DMHP) / District Hospital Psychiatry',
-    medical_college_psychiatry: 'Medical College Psychiatry Department',
-    tele_mental_health_service: 'Tele-Mental Health Service (e.g. Tele-MANAS)',
-    ngo_community_mental_health: 'NGO / Community-based Mental Health Organisation',
-    private_psychiatrist: 'Private Psychiatrist / Psychologist'
-  };
-  return labels[code] || code;
+  if (ALL_CANONICAL_LABELS[code]) return ALL_CANONICAL_LABELS[code];
+  
+  if (typeof code === 'string') {
+    // If it's a district ID like dist_state_mh_mumbai or dist_mumbai
+    if (code.startsWith('dist_')) {
+      const parts = code.replace(/^dist_(state_[a-z]+_)?/, '').split('_');
+      return parts.map(function(p) { return p.charAt(0).toUpperCase() + p.slice(1); }).join(' ');
+    }
+    // If it's a state ID
+    if (code.startsWith('state_') && ALL_CANONICAL_LABELS[code]) {
+      return ALL_CANONICAL_LABELS[code];
+    }
+  }
+  return String(code);
 }
 
 function formatMultiLabel(codes) {
-  if (!Array.isArray(codes)) return '';
-  return codes.map(function(c) { return formatSingleLabel(c); }).join('; ');
+  if (!codes) return '';
+  if (typeof codes === 'string') {
+    codes = codes.split(/[,;]+/).map(function(s) { return s.trim(); });
+  }
+  if (!Array.isArray(codes)) return String(codes);
+  return codes.map(function(c) { return formatSingleLabel(c); }).filter(Boolean).join('; ');
 }
 
 function formatMatrixColLabel(code) {
-  const map = {
-    col_no_impact: 'No impact (1)',
-    col_slight_impact: 'Slight impact (2)',
-    col_moderate_impact: 'Moderate impact (3)',
-    col_major_impact: 'Major impact (4)',
-    col_very_major_impact: 'Very major impact (5)'
-  };
-  return map[code] || code || '';
+  if (!code) return '';
+  return ALL_CANONICAL_LABELS[code] || code;
 }
 
 function formatConfidenceColLabel(code) {
-  const map = {
-    col_not_confident: 'Not confident (1)',
-    col_slightly_confident: 'Slightly confident (2)',
-    col_moderately_confident: 'Moderately confident (3)',
-    col_very_confident: 'Very confident (4)'
-  };
-  return map[code] || code || '';
+  if (!code) return '';
+  return ALL_CANONICAL_LABELS[code] || code;
 }
 
 function createJsonResponse(data, statusCode) {
