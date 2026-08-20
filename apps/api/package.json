@@ -5,7 +5,7 @@
   "main": "./src/server.ts",
   "scripts": {
     "dev": "bun --watch src/server.ts",
-    "build": "tsc",
+    "build": "tsc && (test -d ../../apps/web/.next && cp -r ../../apps/web/.next ./.next || true)",
     "start": "bun dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -26,6 +26,11 @@
   "devDependencies": {
     "@types/node": "^20.16.5",
     "@types/pg": "^8.11.8",
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "next": "14.2.35",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "typescript": "^5.5.4",
     "vitest": "^2.1.8"
   }
