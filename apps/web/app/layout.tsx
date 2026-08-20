@@ -3,14 +3,14 @@ import { AppShell } from '../components/AppShell';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Alliance India — ART Centre Survey Platform',
+  title: 'Mental Health Assessment among PLHIV',
   description:
-    'Secure, mobile-first, offline-first Progressive Web Application for structured programme surveys in ART services.',
+    'Secure, mobile-first, offline-first Progressive Web Application for mental health needs assessment in ART services.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Alliance India',
+    title: 'Mental Health Assessment',
   },
 };
 

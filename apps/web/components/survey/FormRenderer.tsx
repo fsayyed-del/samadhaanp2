@@ -518,8 +518,25 @@ export function FormRenderer({
               // Dynamic Option Carry-Forward for Q7
               let dynamicOptions: Option[] = q.options || [];
               if (q.carryForwardFrom) {
+                const sourceQ =
+                  currentSection.questions.find((sq) => sq.id === q.carryForwardFrom) ||
+                  formDef.sections.flatMap((s) => s.questions).find((sq) => sq.id === q.carryForwardFrom);
+                const sourceOptions = sourceQ?.options || [];
                 const carriedIds = getCarryForwardOptions(q, draft.answers);
-                dynamicOptions = (q.options || []).filter((opt) => carriedIds.includes(opt.id));
+                const extraOptions = (q.options || []).filter(
+                  (opt) =>
+                    opt.id === 'none_of_selected' ||
+                    opt.id.includes('none') ||
+                    !sourceOptions.some((so) => so.id === opt.id),
+                );
+
+                if (carriedIds.length > 0) {
+                  const carriedOptions = sourceOptions.filter((opt) => carriedIds.includes(opt.id));
+                  dynamicOptions = [...carriedOptions, ...extraOptions];
+                } else {
+                  // Fallback: When Q6 has not been selected yet, render all condition options + none option
+                  dynamicOptions = [...sourceOptions, ...extraOptions];
+                }
               }
 
               // Dynamic Lookups for Q1, Q2, Q3

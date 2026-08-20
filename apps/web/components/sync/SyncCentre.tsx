@@ -33,8 +33,15 @@ export function SyncCentre() {
 
   React.useEffect(() => {
     loadQueue();
-    const interval = setInterval(loadQueue, 10000);
-    return () => clearInterval(interval);
+    const handleSyncComplete = () => {
+      loadQueue();
+    };
+    window.addEventListener('aff:sync_completed', handleSyncComplete);
+    const interval = setInterval(loadQueue, 5000);
+    return () => {
+      window.removeEventListener('aff:sync_completed', handleSyncComplete);
+      clearInterval(interval);
+    };
   }, [loadQueue]);
 
   const handleSyncAll = async () => {

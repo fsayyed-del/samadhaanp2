@@ -85,13 +85,13 @@ export default function InstallPage() {
 
           <div className="space-y-1.5">
             <span className="inline-block px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-[hsl(210,80%,45%)] bg-[hsl(210,80%,95%)] rounded-full">
-              Alliance India PWA
+              PWA Application
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[hsl(220,15%,12%)] tracking-tight">
-              Install Alliance Field Forms
+              Install Mental Health Assessment
             </h1>
             <p className="text-sm text-[hsl(215,12%,40%)] max-w-md mx-auto leading-relaxed">
-              ART Centre Mental Health Assessment Platform. Works 100% offline with automatic cloud synchronization.
+              Mental Health Assessment among PLHIV. Works 100% offline with automatic cloud synchronization.
             </p>
           </div>
 
@@ -227,10 +227,10 @@ export default function InstallPage() {
           </div>
         </div>
 
-        {/* Alliance India Footer */}
+        {/* Assessment Platform Footer */}
         <div className="text-center pt-2 text-xs text-[hsl(215,12%,50%)] space-y-1">
-          <p className="font-semibold text-[hsl(220,15%,35%)]">India HIV/AIDS Alliance</p>
-          <p>National ART Centre Mental Health Assessment Platform</p>
+          <p className="font-semibold text-[hsl(220,15%,35%)]">Mental Health Assessment among PLHIV</p>
+          <p>National ART Centre Survey Platform</p>
         </div>
       </div>
     </main>

@@ -41,6 +41,13 @@ export function FormLibrary({
 
   React.useEffect(() => {
     loadData();
+    const handleSyncComplete = () => {
+      loadData();
+    };
+    window.addEventListener('aff:sync_completed', handleSyncComplete);
+    return () => {
+      window.removeEventListener('aff:sync_completed', handleSyncComplete);
+    };
   }, [loadData]);
 
   const handleDeleteDraft = async (localId: string) => {

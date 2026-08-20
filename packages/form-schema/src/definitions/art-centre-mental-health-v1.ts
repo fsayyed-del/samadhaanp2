@@ -10,7 +10,7 @@ import type { FormDefinition } from '../types';
 export const ArtCentreSurveyV1: FormDefinition = {
   formId: 'art-centre-mental-health',
   version: '1.0.0',
-  title: 'Online Survey of Mental Health Needs, Services and Integration within ART Services',
+  title: 'Mental Health Assessment among PLHIV',
   description:
     'Authoritative digital assessment instrument for NACO ART Centre Medical Officers and Counsellors across India.',
   sections: [
@@ -40,11 +40,10 @@ export const ArtCentreSurveyV1: FormDefinition = {
       ],
     },
 
-    // Section 1: Respondent and Facility Profile
+    // Section 1: Facility Profile & Respondent Role
     {
       id: 'section_1_facility_profile',
-      title: 'Section 1: Respondent and Facility Profile',
-      description: 'Facility location and respondent designation details.',
+      title: 'Section 1: Facility Profile & Respondent Role',
       questions: [
         {
           id: 'q1_state',
@@ -70,16 +69,44 @@ export const ArtCentreSurveyV1: FormDefinition = {
         {
           id: 'q4_role',
           type: 'single',
-          label: '4. Current role / designation at the ART Centre',
+          label: '4. What is your primary role at the ART Centre?',
           required: true,
           options: [
             {
-              id: 'doctor',
-              label: 'Doctor (SMO/MO)',
+              id: 'smo_mo',
+              label: 'Senior Medical Officer / Medical Officer (SMO/MO)',
+            },
+            {
+              id: 'staff_nurse',
+              label: 'Staff Nurse',
             },
             {
               id: 'counsellor',
               label: 'ART Counsellor',
+            },
+            {
+              id: 'data_manager',
+              label: 'Data Manager',
+            },
+            {
+              id: 'pharmacist',
+              label: 'Pharmacist',
+            },
+            {
+              id: 'care_coordinator',
+              label: 'Care Coordinator',
+            },
+            {
+              id: 'peer_educator',
+              label: 'Peer Educator',
+            },
+            {
+              id: 'community_care_coordinator',
+              label: 'Community Care Coordinator (CSC)',
+            },
+            {
+              id: 'lab_technician',
+              label: 'Lab Technician',
             },
             {
               id: 'other',
@@ -91,43 +118,45 @@ export const ArtCentreSurveyV1: FormDefinition = {
       ],
     },
 
-    // Section 2: Mental Health Needs Among PLHIV
+    // Section 2: Mental Health Needs & Disease Burden
     {
-      id: 'section_2_mental_health_needs',
-      title: 'Section 2: Mental Health Needs Among PLHIV',
-      description:
-        'Assessment of mental health conditions, vulnerabilities, and critical care-journey points.',
+      id: 'section_2_needs_burden',
+      title: 'Section 2: Mental Health Needs & Disease Burden',
       questions: [
         {
           id: 'q5_prevalence',
           type: 'single',
           label:
-            '5. In your estimate, what proportion of PLHIV visiting your ART Centre experience significant mental health or psychosocial concerns?',
+            '5. In your clinical experience at this ART Centre, how common are mental health symptoms or conditions among the PLHIV you serve?',
           required: true,
           options: [
             {
               id: 'very_common',
-              label: 'Very common (81–100%)',
+              label: 'Very common (81–100% of patients)',
             },
             {
               id: 'common',
-              label: 'Common (61–80%)',
+              label: 'Common (61–80% of patients)',
             },
             {
               id: 'moderately_common',
-              label: 'Moderately common (41–60%)',
+              label: 'Moderately common (41–60% of patients)',
             },
             {
               id: 'uncommon',
-              label: 'Uncommon (21–40%)',
+              label: 'Uncommon (21–40% of patients)',
             },
             {
-              id: 'rare_never',
-              label: 'Rare/Never (0–20%)',
+              id: 'rare',
+              label: 'Rare (1–20% of patients)',
             },
             {
-              id: 'unable_to_estimate',
-              label: 'Unable to estimate',
+              id: 'not_seen',
+              label: 'Not seen / None (0%)',
+            },
+            {
+              id: 'dont_know',
+              label: 'Do not know / Unsure',
             },
           ],
         },
@@ -201,6 +230,50 @@ export const ArtCentreSurveyV1: FormDefinition = {
           carryForwardFrom: 'q6_conditions',
           exclusiveOptionIds: ['none_of_selected'],
           options: [
+            {
+              id: 'depression',
+              label: 'Depression',
+            },
+            {
+              id: 'anxiety_panic',
+              label: 'Anxiety or panic disorders',
+            },
+            {
+              id: 'schizophrenia',
+              label: 'Schizophrenia',
+            },
+            {
+              id: 'bipolar',
+              label: 'Bipolar disorder',
+            },
+            {
+              id: 'adhd',
+              label: 'Attention-deficit/hyperactivity disorder (ADHD)',
+            },
+            {
+              id: 'epilepsy',
+              label: 'Epilepsy',
+            },
+            {
+              id: 'dementia',
+              label: "Dementia, including Alzheimer's disease",
+            },
+            {
+              id: 'suicidal_thoughts',
+              label: 'Suicidal thoughts or self-harm concerns',
+            },
+            {
+              id: 'alcohol_substance_disorders',
+              label: 'Alcohol and other substance-use disorders',
+            },
+            {
+              id: 'stigma_discrimination',
+              label: 'HIV-related stigma or discrimination',
+            },
+            {
+              id: 'other',
+              label: 'Other (Please specify)',
+            },
             {
               id: 'none_of_selected',
               label: 'None of the selected concerns require expert/specialised support',
