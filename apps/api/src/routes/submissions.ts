@@ -209,6 +209,22 @@ export const submissionRoutes: FastifyPluginAsync = async (fastify) => {
     handleAmendment,
   );
 
+  fastify.post<{ Params: { id: string }; Body: unknown }>(
+    '/v1/submissions/:id/revisions',
+    {
+      preHandler: (fastify as any).authenticate,
+    },
+    handleAmendment,
+  );
+
+  fastify.post<{ Params: { id: string }; Body: unknown }>(
+    '/v1/submissions/:id/amend',
+    {
+      preHandler: (fastify as any).authenticate,
+    },
+    handleAmendment,
+  );
+
   fastify.put<{ Params: { id: string }; Body: unknown }>(
     '/v1/submissions/:id',
     {
