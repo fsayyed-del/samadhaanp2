@@ -14,7 +14,6 @@ export function SyncCentre() {
   const router = useRouter();
   const [items, setItems] = React.useState<SubmissionQueueItem[]>([]);
   const [isSyncing, setIsSyncing] = React.useState<boolean>(false);
-  const [syncingItemId, setSyncingItemId] = React.useState<string | null>(null);
   const [isReachable, setIsReachable] = React.useState<boolean>(true);
   const [isOnline, setIsOnline] = React.useState<boolean>(true);
   const [lastCheckTime, setLastCheckTime] = React.useState<string>('');
@@ -63,20 +62,7 @@ export function SyncCentre() {
     }
   };
 
-  const handleRetrySingle = async (item: SubmissionQueueItem) => {
-    if (isSyncing || syncingItemId) return;
-    setIsSyncing(true);
-    setSyncingItemId(item.localId);
-    setScreenReaderAnnouncement(`Sending survey ${getShortReference(item.submissionId)}.`);
-    try {
-      await ClientSyncEngine.syncSingleItem(item);
-      await loadQueue();
-      setScreenReaderAnnouncement(`Survey ${getShortReference(item.submissionId)} processed.`);
-    } finally {
-      setIsSyncing(false);
-      setSyncingItemId(null);
-    }
-  };
+
 
   const handleEditSubmission = (item: SubmissionQueueItem) => {
     router.push(`/survey/edit-${item.submissionId}`);
@@ -221,12 +207,10 @@ export function SyncCentre() {
           <div className="space-y-3">
             {items.map((item) => {
               const isExpanded = expandedId === item.localId;
-              const isItemSyncing = isSyncing && syncingItemId === item.localId;
-
               const isServerAccepted = item.serverStatus === 'accepted' || item.status === 'synced';
               const isSheetsExported = item.sheetsStatus === 'exported';
               const isFailed = item.status === 'failed_requires_attention' || item.status === 'failed_retryable' || item.sheetsStatus === 'failed';
-              const isSending = item.status === 'syncing' || item.serverStatus === 'syncing' || item.sheetsStatus === 'exporting' || isItemSyncing;
+              const isSending = item.status === 'syncing' || item.serverStatus === 'syncing' || item.sheetsStatus === 'exporting' || isSyncing;
 
               const revisionCount = item.revisionNumber || 1;
               const isAmended = revisionCount > 1;
@@ -364,25 +348,7 @@ export function SyncCentre() {
                         Edit
                       </Button>
 
-                      {/* Send to Report Button (Waiting items only) */}
-                      {!isSheetsExported ? (
-                        <Button
-                          size="sm"
-                          onClick={() => handleRetrySingle(item)}
-                          disabled={isSyncing || !isReachable}
-                          className="text-xs h-8 px-3 font-semibold bg-[hsl(210,80%,45%)] hover:bg-[hsl(210,80%,40%)] text-white"
-                          aria-label={`Send survey ${shortRef} to report`}
-                        >
-                          {isItemSyncing ? 'Sending…' : 'Send to Report'}
-                        </Button>
-                      ) : (
-                        <span className="text-xs font-semibold px-2.5 py-1 text-emerald-700 bg-emerald-50 rounded-md border border-emerald-200 inline-flex items-center gap-1">
-                          <svg className="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                          </svg>
-                          Added to Report
-                        </span>
-                      )}
+
 
                       <Button
                         size="sm"

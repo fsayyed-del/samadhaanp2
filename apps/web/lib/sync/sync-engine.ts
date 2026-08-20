@@ -33,11 +33,14 @@ export class ClientSyncEngine {
         return { processed: 0, synced: 0, failed: 0 };
       }
 
-      // 2. Fetch items ready to sync or retryable failures
+      // 2. Fetch items ready to sync, retryable failures, or pending sheets export
       const pendingItems = await db.submissionQueue
         .filter(
           (item) =>
-            item.status === 'ready_to_sync' || item.status === 'failed_retryable',
+            item.status === 'ready_to_sync' ||
+            item.status === 'failed_retryable' ||
+            item.status === 'syncing' ||
+            Boolean(item.sheetsStatus && item.sheetsStatus !== 'exported'),
         )
         .toArray();
 
