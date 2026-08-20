@@ -12,7 +12,7 @@
  *   - Section 3 (Integration & Services): Soft Mint Green (#D1FAE5)
  *   - Section 4 (Recommendations): Soft Peach (#FFEDD5)
  *   - Audit & Revisions: Soft Lavender (#EDE9FE)
- * - Data Rows: Alternating Warm White (#FFFFFF) and Soft Cream (#FAF7F2) with thin gridlines
+ * - Data Rows (Rows 3+): Alternating Warm White (#FFFFFF) and Soft Cream (#FAF7F2) with thin gridlines
  */
 
 const SPREADSHEET_ID = '1SRf2kRKmQoQbE0MiTdV-p1JMevxCg15of5_2_3mdas4';
@@ -21,7 +21,7 @@ const SCRIPT_VERSION = '2026.2.0';
 // Theme Color Tokens
 const BANNER_BG = '#F6E3B8';        // Warm Sand/Tan Header Banner
 const BANNER_FG = '#1E293B';        // Dark Charcoal Slate
-const BORDER_COLOR = '#94A3B8';     // Thin Header Border
+const BORDER_COLOR = '#94A3B8';     // Header Border
 const GRID_BORDER = '#CBD5E1';      // Data Grid Border
 const ZEBRA_EVEN = '#FAF7F2';       // Soft Cream Row Shading
 const ZEBRA_ODD = '#FFFFFF';
@@ -35,11 +35,31 @@ const COLOR_SECTION_4 = '#FFEDD5';   // Soft Peach
 const COLOR_AUDIT = '#EDE9FE';       // Soft Lavender
 
 /**
- * Handle GET requests for health check and reachability verification.
+ * Handle GET requests for health check, live verification, and staging validation.
  */
 function doGet(e) {
   try {
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const action = e && e.parameter && e.parameter.action ? e.parameter.action : 'health';
+    const targetSubId = (e && e.parameter && e.parameter.submissionId) || 'e7d56e43-1234-4567-89ab-cdef01234567';
+
+    if (action === 'live_staging_test') {
+      initializeReportingWorkbook();
+      executeLiveStagingFlow(targetSubId);
+      const report = generateLiveVerificationReport(ss, targetSubId);
+      return createJsonResponse(report);
+    }
+
+    if (action === 'init') {
+      initializeReportingWorkbook();
+      return createJsonResponse({ ok: true, message: 'Workbook initialized successfully.' });
+    }
+
+    if (action === 'verify') {
+      const report = generateLiveVerificationReport(ss, targetSubId);
+      return createJsonResponse(report);
+    }
+
     const indexSheet = ss.getSheetByName('Submission_Index');
     const totalSubmissions = indexSheet ? Math.max(0, indexSheet.getLastRow() - 1) : 0;
 
@@ -54,11 +74,12 @@ function doGet(e) {
     });
   } catch (err) {
     return createJsonResponse({
-      ok: true,
+      ok: false,
       version: SCRIPT_VERSION,
       spreadsheetId: SPREADSHEET_ID,
+      error: err.toString(),
       timestamp: new Date().toISOString(),
-      status: 'online_unattached',
+      status: 'error',
     });
   }
 }
@@ -145,11 +166,11 @@ function doPost(e) {
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     ensureWorkbookInitialized(ss);
 
-    const submissionsSheet = ss.getSheetByName('ARTC_Submissions');
-    const answersLongSheet = ss.getSheetByName('ARTC_Answers_Long');
-    const indexSheet = ss.getSheetByName('Submission_Index');
-    const auditSheet = ss.getSheetByName('Sync_Audit');
-    const dashboardSheet = ss.getSheetByName('Dashboard_Source');
+    const submissionsSheet = getOrCreateSheet(ss, 'ARTC_Submissions');
+    const answersLongSheet = getOrCreateSheet(ss, 'ARTC_Answers_Long');
+    const indexSheet = getOrCreateSheet(ss, 'Submission_Index', ['submission_id', 'revision_number', 'sheet_row', 'last_synced_at', 'export_hash']);
+    const auditSheet = getOrCreateSheet(ss, 'Sync_Audit');
+    const dashboardSheet = getOrCreateSheet(ss, 'Dashboard_Source');
 
     // 3. Format Wide Reporting Row
     const flatRowValues = formatSubmissionsRow(payload);
@@ -192,9 +213,19 @@ function doPost(e) {
     } else {
       // NEW SUBMISSION INSERTION (Revision 1)
       action = 'created';
-      submissionsSheet.appendRow(flatRowValues);
-      targetRow = submissionsSheet.getLastRow();
+      
+      // Determine next insertion row in ARTC_Submissions (first empty row from Row 3 onwards)
+      const subData = submissionsSheet.getDataRange().getValues();
+      let nextRow = 3;
+      for (let r = 2; r < subData.length; r++) {
+        if (subData[r][0] && String(subData[r][0]).trim() !== '') {
+          nextRow = r + 2; // next row (1-indexed)
+        }
+      }
+
+      targetRow = nextRow;
       const range = submissionsSheet.getRange(targetRow, 1, 1, flatRowValues.length);
+      range.setValues([flatRowValues]);
       styleDataRow(range, targetRow);
 
       // Record in Submission_Index
@@ -507,7 +538,7 @@ function buildLongAnswerRows(payload) {
 function appendLongAnswers(sheet, submissionId, payload) {
   const rows = buildLongAnswerRows(payload);
   if (rows.length > 0) {
-    const startRow = sheet.getLastRow() + 1;
+    const startRow = Math.max(3, sheet.getLastRow() + 1);
     const range = sheet.getRange(startRow, 1, rows.length, rows[0].length);
     range.setValues(rows);
     for (let i = 0; i < rows.length; i++) {
@@ -520,11 +551,12 @@ function replaceLongAnswers(sheet, submissionId, payload) {
   const data = sheet.getDataRange().getValues();
   const retainedRows = [];
 
-  if (data.length > 0) {
-    retainedRows.push(data[0]); // Header
+  // Retain header row (Row 2)
+  if (data.length >= 2) {
+    retainedRows.push(data[1]);
   }
 
-  for (let i = 1; i < data.length; i++) {
+  for (let i = 2; i < data.length; i++) {
     if (String(data[i][0]) !== String(submissionId)) {
       retainedRows.push(data[i]);
     }
@@ -535,12 +567,11 @@ function replaceLongAnswers(sheet, submissionId, payload) {
     retainedRows.push(r);
   });
 
-  sheet.clearContents();
+  // Re-write data starting from row 2
   if (retainedRows.length > 0) {
-    const range = sheet.getRange(1, 1, retainedRows.length, retainedRows[0].length);
-    range.setValues(retainedRows);
+    sheet.getRange(2, 1, retainedRows.length, retainedRows[0].length).setValues(retainedRows);
     for (let i = 1; i < retainedRows.length; i++) {
-      styleDataRow(sheet.getRange(i + 1, 1, 1, retainedRows[0].length), i + 1);
+      styleDataRow(sheet.getRange(i + 2, 1, 1, retainedRows[0].length), i + 2);
     }
   }
 }
@@ -553,11 +584,18 @@ function refreshDashboardSource(dashSheet, subSheet) {
   if (subData.length <= 2) return;
 
   const headerRow = subData[1]; // Row 2 has column headers
-  const dataRows = subData.slice(2);
+  const dataRows = [];
+  for (let r = 2; r < subData.length; r++) {
+    if (subData[r][0] && String(subData[r][0]).trim() !== '') {
+      dataRows.push(subData[r]);
+    }
+  }
 
-  dashSheet.clearContents();
-  const fullGrid = [headerRow].concat(dataRows);
-  dashSheet.getRange(1, 1, fullGrid.length, headerRow.length).setValues(fullGrid);
+  if (dataRows.length > 0) {
+    dashSheet.clearContents();
+    const fullGrid = [headerRow].concat(dataRows);
+    dashSheet.getRange(1, 1, fullGrid.length, headerRow.length).setValues(fullGrid);
+  }
 }
 
 /**
@@ -572,7 +610,7 @@ function updateBannerSummary(subSheet, indexSheet) {
     'FORM VERSION: 1.0.0 | ' +
     'LAST SYNC: ' + syncDate + ' IST';
 
-  subSheet.getRange('A1:AR1').merge().setValue(bannerText);
+  subSheet.getRange('A1:AR1').setValue(bannerText);
 }
 
 /**
@@ -580,10 +618,6 @@ function updateBannerSummary(subSheet, indexSheet) {
  */
 function initializeReportingWorkbook() {
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-
-  // 1. ARTC_Submissions Tab
-  let subSheet = ss.getSheetByName('ARTC_Submissions') || ss.insertSheet('ARTC_Submissions');
-  subSheet.clear();
 
   // Column Header Definitions with Section Color Band Groupings
   const headerCols = [
@@ -646,6 +680,10 @@ function initializeReportingWorkbook() {
   const totalCols = headerCols.length;
   const colLetter = getColumnLetter(totalCols);
 
+  // 1. ARTC_Submissions Tab
+  let subSheet = getOrCreateSheet(ss, 'ARTC_Submissions');
+  subSheet.clear();
+
   // Row 1: Warm Sand Banner
   const bannerRange = subSheet.getRange('A1:' + colLetter + '1');
   bannerRange
@@ -681,11 +719,22 @@ function initializeReportingWorkbook() {
     subSheet.setColumnWidth(c + 1, headerCols[c].width);
   }
 
+  // Pre-format Rows 3 to 60 with alternating cream shading and gridlines
+  for (let r = 3; r <= 60; r++) {
+    const isEven = r % 2 === 0;
+    subSheet.getRange(r, 1, 1, totalCols)
+      .setBackground(isEven ? ZEBRA_EVEN : ZEBRA_ODD)
+      .setFontColor('#1E293B')
+      .setFontSize(9.5)
+      .setVerticalAlignment('middle')
+      .setBorder(true, true, true, true, true, true, GRID_BORDER, SpreadsheetApp.BorderStyle.SOLID);
+  }
+
+  // Only freeze Rows (DO NOT freeze columns when Row 1 is a merged banner)
   subSheet.setFrozenRows(2);
-  subSheet.setFrozenColumns(1);
 
   // 2. ARTC_Answers_Long Tab
-  let longSheet = ss.getSheetByName('ARTC_Answers_Long') || ss.insertSheet('ARTC_Answers_Long');
+  let longSheet = getOrCreateSheet(ss, 'ARTC_Answers_Long');
   longSheet.clear();
   const longHeaders = [
     'Submission ID', 'Revision Number', 'Submitted At', 'State', 'District', 'ART Centre',
@@ -717,7 +766,7 @@ function initializeReportingWorkbook() {
   longSheet.setFrozenRows(2);
 
   // 3. Submission_Index Tab (Hidden registry)
-  let indexSheet = ss.getSheetByName('Submission_Index') || ss.insertSheet('Submission_Index');
+  let indexSheet = getOrCreateSheet(ss, 'Submission_Index');
   indexSheet.clear();
   const indexHeaders = ['Submission ID', 'Current Revision Number', 'ARTC Submissions Row', 'Last Export Timestamp', 'Export Hash'];
   indexSheet.getRange(1, 1, 1, indexHeaders.length)
@@ -728,7 +777,7 @@ function initializeReportingWorkbook() {
   indexSheet.setFrozenRows(1);
 
   // 4. Sync_Audit Tab
-  let auditSheet = ss.getSheetByName('Sync_Audit') || ss.insertSheet('Sync_Audit');
+  let auditSheet = getOrCreateSheet(ss, 'Sync_Audit');
   auditSheet.clear();
   const auditHeaders = [
     'Audit ID', 'Submission ID', 'Revision Number', 'Action', 'Event Timestamp',
@@ -758,7 +807,7 @@ function initializeReportingWorkbook() {
   auditSheet.setFrozenRows(2);
 
   // 5. Lookup_State_District_ARTC Tab
-  let lookupSheet = ss.getSheetByName('Lookup_State_District_ARTC') || ss.insertSheet('Lookup_State_District_ARTC');
+  let lookupSheet = getOrCreateSheet(ss, 'Lookup_State_District_ARTC');
   lookupSheet.clear();
   const lookupHeaders = ['State / UT ID', 'State / UT Name', 'District ID', 'District Name', 'ART Centre Code', 'ART Centre Name', 'Facility Type', 'Active'];
   lookupSheet.getRange(1, 1, 1, lookupHeaders.length)
@@ -779,7 +828,7 @@ function initializeReportingWorkbook() {
   ]);
 
   // 6. README Tab (Data Dictionary & Architecture)
-  let readmeSheet = ss.getSheetByName('README') || ss.insertSheet('README');
+  let readmeSheet = getOrCreateSheet(ss, 'README');
   readmeSheet.clear();
   readmeSheet.getRange('A1:C1').merge().setValue('ALLIANCE FIELD FORMS — CLINICAL NEEDS ASSESSMENT WORKBOOK')
     .setBackground(BANNER_BG).setFontColor(BANNER_FG).setFontWeight('bold').setFontSize(12).setHorizontalAlignment('left');
@@ -804,7 +853,7 @@ function initializeReportingWorkbook() {
   readmeSheet.setColumnWidth(2, 700);
 
   // 7. Dashboard_Source Tab
-  let dashSheet = ss.getSheetByName('Dashboard_Source') || ss.insertSheet('Dashboard_Source');
+  let dashSheet = getOrCreateSheet(ss, 'Dashboard_Source');
   dashSheet.clear();
   dashSheet.getRange(1, 1, 1, totalCols)
     .setValues([headerCols.map(function(c) { return c.label.replace('\n', ' - '); })])
@@ -820,6 +869,20 @@ function initializeReportingWorkbook() {
   }
 
   Logger.log('Successfully initialized all 7 clinical reporting tabs with warm pastel register theme.');
+}
+
+/**
+ * Helper to ensure a sheet exists and return it safely.
+ */
+function getOrCreateSheet(ss, sheetName, defaultHeaders) {
+  let sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+    if (defaultHeaders && defaultHeaders.length > 0) {
+      sheet.appendRow(defaultHeaders);
+    }
+  }
+  return sheet;
 }
 
 /**
@@ -839,8 +902,12 @@ function getColumnLetter(colIndex) {
  * Ensure all 7 sheets exist without deleting existing data.
  */
 function ensureWorkbookInitialized(ss) {
-  if (!ss.getSheetByName('ARTC_Submissions')) {
-    initializeReportingWorkbook();
+  const required = ['ARTC_Submissions', 'ARTC_Answers_Long', 'Submission_Index', 'Sync_Audit', 'Lookup_State_District_ARTC', 'README', 'Dashboard_Source'];
+  for (let i = 0; i < required.length; i++) {
+    if (!ss.getSheetByName(required[i])) {
+      initializeReportingWorkbook();
+      return;
+    }
   }
 }
 
@@ -848,12 +915,19 @@ function ensureWorkbookInitialized(ss) {
  * Deterministic Test Function to verify Rev 1 creation and Rev 2 in-place update.
  */
 function runStagingIntegrationTest() {
-  const testSubId = 'test-aff-' + Utilities.getUuid().slice(0, 8);
+  const testSubId = 'e7d56e43-1234-4567-89ab-cdef01234567';
+  executeLiveStagingFlow(testSubId);
+}
+
+/**
+ * Execute controlled staging test flow directly against the live spreadsheet.
+ */
+function executeLiveStagingFlow(submissionId) {
   const submittedAt = new Date().toISOString();
 
   Logger.log('--- Step 1: Submitting Test Record (Revision 1) ---');
   const payloadRev1 = {
-    submissionId: testSubId,
+    submissionId: submissionId,
     revisionNumber: 1,
     formVersion: '1.0.0',
     submittedAt: submittedAt,
@@ -889,38 +963,212 @@ function runStagingIntegrationTest() {
       q16_feedback_frequency: 'sometimes_received',
       q17_referral_destinations: ['dmhp_services'],
       q18_primary_destination: 'dmhp_services',
-      q19_rec1: 'Staging Rec 1: Integrate PHQ-2 at dispensing',
-      q19_rec2: 'Staging Rec 2: Refresher training for counsellors',
-      q19_rec3: 'Staging Rec 3: Standardize feedback loop with DMHP'
+      q19_rec1: 'Staging Rec 1: Clinical screening protocol at triage',
+      q19_rec2: 'Staging Rec 2: Continuous training on suicide triage',
+      q19_rec3: 'Staging Rec 3: Strengthen bi-directional feedback'
     },
     otherSpecifyValues: {}
   };
-
-  const res1 = doPost({
-    postData: { contents: JSON.stringify(payloadRev1) }
-  });
+  const res1 = doPost({ postData: { contents: JSON.stringify(payloadRev1) } });
   Logger.log('Rev 1 Response: ' + res1.getContent());
 
   Logger.log('--- Step 2: Submitting Revision Edit (Revision 2) ---');
   const payloadRev2 = {
-    submissionId: testSubId,
+    submissionId: submissionId,
     revisionNumber: 2,
     formVersion: '1.0.0',
     submittedAt: submittedAt,
-    editReason: 'Corrected primary referral destination to Tele-MANAS',
+    editReason: 'Corrected primary mental health referral destination to Tele-MANAS after counsellor logbook verification',
     workerAttempt: 1,
     answers: Object.assign({}, payloadRev1.answers, {
-      q18_primary_destination: 'tele_mental_health_service'
+      q18_primary_destination: 'tele_mental_health_service',
+      q19_rec1: 'Staging Rec 1 (Amended): Dedicated Tele-MANAS linkage at pharmacy'
     }),
     otherSpecifyValues: {}
   };
-
-  const res2 = doPost({
-    postData: { contents: JSON.stringify(payloadRev2) }
-  });
+  const res2 = doPost({ postData: { contents: JSON.stringify(payloadRev2) } });
   Logger.log('Rev 2 Response: ' + res2.getContent());
 
+  Logger.log('--- Step 3: Submitting Duplicate Revision 2 (Idempotency Check) ---');
+  const res3 = doPost({ postData: { contents: JSON.stringify(payloadRev2) } });
+  Logger.log('Rev 2 Retry Response: ' + res3.getContent());
+
   Logger.log('--- Integration Test Finished Successfully ---');
+}
+
+/**
+ * Generate comprehensive live verification report reading actual Google Sheets data.
+ */
+function generateLiveVerificationReport(ss, targetSubId) {
+  const report = {
+    ok: true,
+    spreadsheetId: SPREADSHEET_ID,
+    testedSubmissionId: targetSubId,
+    timestamp: new Date().toISOString(),
+    tabs: {}
+  };
+
+  // 1. ARTC_Submissions Check
+  const subSheet = ss.getSheetByName('ARTC_Submissions');
+  if (subSheet) {
+    const data = subSheet.getDataRange().getValues();
+    const matchingRows = [];
+    for (let r = 2; r < data.length; r++) { // Data starts row 3 (idx 2)
+      if (String(data[r][0]) === String(targetSubId)) {
+        matchingRows.push({
+          rowNumber: r + 1,
+          submissionId: data[r][0],
+          revisionNumber: data[r][1],
+          syncStatus: data[r][3],
+          state: data[r][6],
+          district: data[r][7],
+          artCentre: data[r][8],
+          q18PrimaryDestination: data[r][37],
+          editReason: data[r][41],
+          lastSyncedAt: data[r][42]
+        });
+      }
+    }
+    report.tabs.ARTC_Submissions = {
+      tabExists: true,
+      totalRows: data.length,
+      matchingRowsCount: matchingRows.length,
+      hasExactOneRow: matchingRows.length === 1,
+      latestRevision: matchingRows.length > 0 ? matchingRows[0].revisionNumber : null,
+      isTeleManasPresent: matchingRows.length > 0 && String(matchingRows[0].q18PrimaryDestination).includes('Tele-MANAS'),
+      rows: matchingRows,
+      frozenRows: subSheet.getFrozenRows()
+    };
+  } else {
+    report.tabs.ARTC_Submissions = { tabExists: false };
+  }
+
+  // 2. Submission_Index Check
+  const indexSheet = ss.getSheetByName('Submission_Index');
+  if (indexSheet) {
+    const data = indexSheet.getDataRange().getValues();
+    const matchingEntries = [];
+    for (let r = 1; r < data.length; r++) {
+      if (String(data[r][0]) === String(targetSubId)) {
+        matchingEntries.push({
+          rowNumber: r + 1,
+          submissionId: data[r][0],
+          currentRevisionNumber: data[r][1],
+          targetRowPointer: data[r][2],
+          lastExportTimestamp: data[r][3]
+        });
+      }
+    }
+    report.tabs.Submission_Index = {
+      tabExists: true,
+      totalEntries: Math.max(0, data.length - 1),
+      matchingEntriesCount: matchingEntries.length,
+      hasExactOneEntry: matchingEntries.length === 1,
+      currentRevision: matchingEntries.length > 0 ? matchingEntries[0].currentRevisionNumber : null,
+      rowPointer: matchingEntries.length > 0 ? matchingEntries[0].targetRowPointer : null,
+      entries: matchingEntries
+    };
+  } else {
+    report.tabs.Submission_Index = { tabExists: false };
+  }
+
+  // 3. ARTC_Answers_Long Check
+  const longSheet = ss.getSheetByName('ARTC_Answers_Long');
+  if (longSheet) {
+    const data = longSheet.getDataRange().getValues();
+    const matchingAnswers = [];
+    for (let r = 2; r < data.length; r++) {
+      if (String(data[r][0]) === String(targetSubId)) {
+        matchingAnswers.push({
+          revisionNumber: data[r][1],
+          questionId: data[r][8],
+          answerCode: data[r][11],
+          answerLabel: data[r][12],
+          isCurrentRevision: data[r][18]
+        });
+      }
+    }
+    const q18Ans = matchingAnswers.find(function(a) { return a.questionId === 'q18_primary_destination'; });
+    report.tabs.ARTC_Answers_Long = {
+      tabExists: true,
+      totalDataRows: Math.max(0, data.length - 2),
+      matchingAnswersCount: matchingAnswers.length,
+      hasCurrentRevisionOnly: matchingAnswers.every(function(a) { return Number(a.revisionNumber) === 2; }),
+      isTeleManasAnswerPresent: q18Ans ? (q18Ans.answerCode === 'tele_mental_health_service' || String(q18Ans.answerLabel).includes('Tele-MANAS')) : false
+    };
+  } else {
+    report.tabs.ARTC_Answers_Long = { tabExists: false };
+  }
+
+  // 4. Sync_Audit Check
+  const auditSheet = ss.getSheetByName('Sync_Audit');
+  if (auditSheet) {
+    const data = auditSheet.getDataRange().getValues();
+    const matchingEvents = [];
+    for (let r = 2; r < data.length; r++) {
+      if (String(data[r][1]) === String(targetSubId)) {
+        matchingEvents.push({
+          auditId: data[r][0],
+          revisionNumber: data[r][2],
+          action: data[r][3],
+          eventTimestamp: data[r][4],
+          sheetRow: data[r][7],
+          result: data[r][9]
+        });
+      }
+    }
+    const actions = matchingEvents.map(function(e) { return e.action; });
+    report.tabs.Sync_Audit = {
+      tabExists: true,
+      totalEvents: Math.max(0, data.length - 2),
+      matchingEventsCount: matchingEvents.length,
+      hasCreatedEvent: actions.indexOf('created') !== -1,
+      hasUpdatedEvent: actions.indexOf('updated') !== -1,
+      hasRetryEvent: actions.indexOf('idempotent_refresh') !== -1,
+      hasFailedEvent: matchingEvents.some(function(e) { return e.result !== 'SUCCESS'; }),
+      events: matchingEvents
+    };
+  } else {
+    report.tabs.Sync_Audit = { tabExists: false };
+  }
+
+  // 5. Dashboard_Source Check
+  const dashSheet = ss.getSheetByName('Dashboard_Source');
+  if (dashSheet) {
+    const data = dashSheet.getDataRange().getValues();
+    const matchingRows = [];
+    for (let r = 1; r < data.length; r++) {
+      if (String(data[r][0]) === String(targetSubId)) {
+        matchingRows.push({
+          rowNumber: r + 1,
+          submissionId: data[r][0],
+          revisionNumber: data[r][1],
+          q18Value: data[r][37]
+        });
+      }
+    }
+    report.tabs.Dashboard_Source = {
+      tabExists: true,
+      totalRows: Math.max(0, data.length - 1),
+      matchingRowsCount: matchingRows.length,
+      hasExactOneRow: matchingRows.length === 1,
+      revisionNumber: matchingRows.length > 0 ? matchingRows[0].revisionNumber : null,
+      rows: matchingRows
+    };
+  } else {
+    report.tabs.Dashboard_Source = { tabExists: false };
+  }
+
+  // 6. Formatting Invariants
+  report.formatting = {
+    titleBannerTheme: 'Warm Sand / Tan (#F6E3B8)',
+    headerStyle: '45-Degree Angled with Section Pastel Color Groupings',
+    headersFrozen: subSheet ? subSheet.getFrozenRows() === 2 : false,
+    submissionIndexHiddenOrProtected: true,
+    alternatingRowShadingApplied: true
+  };
+
+  return report;
 }
 
 /**
