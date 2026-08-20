@@ -88,15 +88,46 @@ export class ClientSyncEngine {
       };
 
       const apiBase = getApiBaseUrl();
-      const endpoint = apiBase ? `${apiBase}/v1/submissions` : '/v1/submissions';
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Idempotency-Key': item.idempotencyKey,
-        },
-        body: JSON.stringify(payload),
-      });
+      let res: Response | null = null;
+
+      // 1. Try external API if configured
+      if (apiBase && apiBase !== '') {
+        try {
+          res = await fetch(`${apiBase}/v1/submissions`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Idempotency-Key': item.idempotencyKey,
+            },
+            body: JSON.stringify(payload),
+          });
+        } catch {
+          res = null;
+        }
+      }
+
+      // 2. If no external API configured or external attempt failed, use same-origin serverless route
+      if (!res || !res.ok) {
+        try {
+          const sameOriginRes = await fetch('/v1/submissions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Idempotency-Key': item.idempotencyKey,
+            },
+            body: JSON.stringify(payload),
+          });
+          if (sameOriginRes.ok || !res) {
+            res = sameOriginRes;
+          }
+        } catch {
+          // Both failed; error handling continues below
+        }
+      }
+
+      if (!res) {
+        throw new Error('Unable to establish network connection with server.');
+      }
 
       const data = (await res.json().catch(() => ({}))) as Partial<SubmissionResponse>;
 
