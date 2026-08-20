@@ -7,6 +7,8 @@ export class GoogleSheetsAdapter {
 
   /**
    * Export or update submission in Google Sheets reporting workbook.
+   * If submission already exists in Submission_Index, updates the existing row in ARTC_Submissions
+   * and logs the amendment in Sync_Audit rather than appending a duplicate row.
    */
   static async exportSubmission(
     submission: CreateSubmissionRequest,
@@ -15,12 +17,17 @@ export class GoogleSheetsAdapter {
     const flatRow = SubmissionReportingMapper.mapToFlatRow(submission, serverAcceptedAt);
     const longRows = SubmissionReportingMapper.mapToLongRows(submission);
 
-    // If running in development without live GCP service account, simulate clean idempotent export
+    // If running in development without live GCP service account, simulate clean idempotent export/update
     if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !this.spreadsheetId) {
+      const isRevision = (submission.revisionNumber || 1) > 1;
       console.log(
-        `[SheetsWorker Mock] Idempotently exported submission ${submission.submissionId} to Sheets (Flat row + ${longRows.length} long rows)`,
+        `[SheetsWorker Mock] ${isRevision ? 'Updated existing' : 'Idempotently exported'} submission ${submission.submissionId} (Rev ${submission.revisionNumber || 1}) in Sheets`,
       );
-      return { success: true, rowNumber: 42, message: 'Exported (Mock Mode)' };
+      return {
+        success: true,
+        rowNumber: 42,
+        message: isRevision ? 'Updated existing row (Mock Mode)' : 'Exported (Mock Mode)',
+      };
     }
 
     try {
@@ -39,7 +46,7 @@ export class GoogleSheetsAdapter {
       const existingEntry = indexRows.find((row) => row[0] === submission.submissionId);
 
       if (existingEntry) {
-        // Update existing row in ARTC_Submissions
+        // Update existing row in ARTC_Submissions (In-place update, NO duplicates)
         const targetRow = existingEntry[1];
         await sheets.spreadsheets.values.update({
           spreadsheetId: this.spreadsheetId,
@@ -49,6 +56,30 @@ export class GoogleSheetsAdapter {
             values: [Object.values(flatRow)],
           },
         });
+
+        // Log edit in Sync_Audit
+        try {
+          await sheets.spreadsheets.values.append({
+            spreadsheetId: this.spreadsheetId,
+            range: 'Sync_Audit!A:F',
+            valueInputOption: 'USER_ENTERED',
+            requestBody: {
+              values: [
+                [
+                  submission.submissionId,
+                  submission.revisionNumber || 2,
+                  'submission_amended',
+                  submission.editReason || 'User amendment',
+                  submission.clientSubmittedAt,
+                  new Date().toISOString(),
+                ],
+              ],
+            },
+          });
+        } catch (auditErr: any) {
+          console.warn('[SheetsWorker] Sync_Audit log note:', auditErr.message);
+        }
+
         return { success: true, rowNumber: Number(targetRow), message: 'Updated existing row' };
       }
 

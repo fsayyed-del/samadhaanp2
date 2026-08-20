@@ -1,7 +1,12 @@
 import { ArtCentreSurveyV1 } from '@aff/form-schema';
 import { DefaultLookupDataset } from '@aff/contracts';
 import type { FormDefinition } from '@aff/form-schema';
-import type { LookupDatasetResponse, CreateSubmissionRequest, ExportJob } from '@aff/contracts';
+import type {
+  LookupDatasetResponse,
+  CreateSubmissionRequest,
+  AmendSubmissionRequest,
+  ExportJob,
+} from '@aff/contracts';
 
 export interface StoredSubmission {
   submissionId: string;
@@ -10,6 +15,23 @@ export interface StoredSubmission {
   lookupDatasetVersion: string;
   userId: string;
   clientSubmittedAt: string;
+  serverAcceptedAt: string;
+  currentRevisionNumber: number;
+  lastEditedAt?: string;
+  lastEditReason?: string;
+  lastEditedBy?: string;
+  answers: Record<string, any>;
+  otherSpecifyValues: Record<string, string>;
+  deviceMetadata?: Record<string, any>;
+}
+
+export interface StoredSubmissionRevision {
+  revisionId: string;
+  submissionId: string;
+  revisionNumber: number;
+  userId: string;
+  editReason: string;
+  clientEditedAt: string;
   serverAcceptedAt: string;
   answers: Record<string, any>;
   otherSpecifyValues: Record<string, string>;
@@ -31,13 +53,14 @@ export interface StoredAuditEvent {
 
 /**
  * Transactional Storage Layer for Fastify API Server
- * Supports ACID transactions, idempotency enforcement, and rollback handling.
+ * Supports ACID transactions, idempotency enforcement, revision tracking, and rollback handling.
  */
 export class DatabaseClient {
   private static formVersions = new Map<string, FormDefinition>();
   private static lookupDatasets = new Map<string, LookupDatasetResponse>();
   private static submissions = new Map<string, StoredSubmission>();
-  private static idempotencyRecords = new Map<string, string>(); // "userId:idempotencyKey" -> submissionId
+  private static revisions = new Map<string, StoredSubmissionRevision[]>(); // submissionId -> revisions
+  private static idempotencyRecords = new Map<string, string>(); // "userId:idempotencyKey" -> submissionId or revisionKey
   private static exportJobs = new Map<string, ExportJob>();
   private static auditEvents: StoredAuditEvent[] = [];
 
@@ -65,6 +88,7 @@ export class DatabaseClient {
 
   static resetForTesting(): void {
     this.submissions.clear();
+    this.revisions.clear();
     this.idempotencyRecords.clear();
     this.exportJobs.clear();
     this.auditEvents = [];
@@ -121,13 +145,16 @@ export class DatabaseClient {
     return this.submissions.get(submissionId);
   }
 
+  static async getRevisions(submissionId: string): Promise<StoredSubmissionRevision[]> {
+    return this.revisions.get(submissionId) || [];
+  }
+
   static async listSubmissions(): Promise<StoredSubmission[]> {
     return Array.from(this.submissions.values());
   }
 
   /**
-   * Execute submission transaction atomically.
-   * If any step fails, changes are rolled back completely.
+   * Execute initial submission transaction atomically.
    */
   static async executeSubmissionTransaction(
     userId: string,
@@ -164,6 +191,20 @@ export class DatabaseClient {
       userId,
       clientSubmittedAt: req.clientSubmittedAt,
       serverAcceptedAt: now,
+      currentRevisionNumber: 1,
+      answers: req.answers,
+      otherSpecifyValues: req.otherSpecifyValues || {},
+      deviceMetadata: req.deviceMetadata,
+    };
+
+    const initialRevision: StoredSubmissionRevision = {
+      revisionId: crypto.randomUUID(),
+      submissionId: req.submissionId,
+      revisionNumber: 1,
+      userId,
+      editReason: 'Initial submission',
+      clientEditedAt: req.clientSubmittedAt,
+      serverAcceptedAt: now,
       answers: req.answers,
       otherSpecifyValues: req.otherSpecifyValues || {},
       deviceMetadata: req.deviceMetadata,
@@ -191,6 +232,7 @@ export class DatabaseClient {
     try {
       // Step A: Write submission & answers
       this.submissions.set(req.submissionId, storedSub);
+      this.revisions.set(req.submissionId, [initialRevision]);
 
       // Step B: Simulate mid-transaction DB exception if testing rollback
       if (this.simulateWriteFailure) {
@@ -218,6 +260,7 @@ export class DatabaseClient {
           formId: req.formId,
           formVersion: req.formVersion,
           lookupDatasetVersion: req.lookupDatasetVersion,
+          revisionNumber: 1,
         },
       });
 
@@ -228,6 +271,7 @@ export class DatabaseClient {
         this.submissions.set(req.submissionId, previousSub);
       } else {
         this.submissions.delete(req.submissionId);
+        this.revisions.delete(req.submissionId);
       }
 
       if (previousIdem) {
@@ -242,6 +286,143 @@ export class DatabaseClient {
         this.exportJobs.delete(exportJob.jobId);
       }
 
+      this.auditEvents.length = prevAuditLength;
+      throw err;
+    }
+  }
+
+  /**
+   * Execute amendment / revision transaction atomically.
+   * Enforces RBAC permissions, creates revision row, updates submission record,
+   * writes audit log, and queues export job update.
+   */
+  static async executeAmendmentTransaction(
+    userId: string,
+    userRole: string,
+    submissionId: string,
+    req: AmendSubmissionRequest,
+    requestId?: string,
+  ): Promise<{
+    status: 'amended' | 'duplicate';
+    submission: StoredSubmission;
+    revisionNumber: number;
+  }> {
+    const existing = this.submissions.get(submissionId);
+    if (!existing) {
+      throw new Error(`NOT_FOUND: Submission with ID "${submissionId}" was not found.`);
+    }
+
+    // Access Control: Enumerator can edit ONLY their own submissions. Supervisor/Admin can edit any.
+    if (userRole === 'enumerator' && existing.userId !== userId) {
+      throw new Error('FORBIDDEN: Enumerators may only edit their own submissions.');
+    }
+
+    const idempotencyIndexKey = `${userId}:${req.idempotencyKey}`;
+    const existingIdemRecord = this.idempotencyRecords.get(idempotencyIndexKey);
+    if (existingIdemRecord) {
+      return {
+        status: 'duplicate',
+        submission: existing,
+        revisionNumber: existing.currentRevisionNumber,
+      };
+    }
+
+    const now = new Date().toISOString();
+    const prevRevisionNumber = existing.currentRevisionNumber || 1;
+    const newRevisionNumber = prevRevisionNumber + 1;
+
+    const newRevision: StoredSubmissionRevision = {
+      revisionId: crypto.randomUUID(),
+      submissionId,
+      revisionNumber: newRevisionNumber,
+      userId,
+      editReason: req.editReason,
+      clientEditedAt: req.clientEditedAt,
+      serverAcceptedAt: now,
+      answers: req.answers,
+      otherSpecifyValues: req.otherSpecifyValues || {},
+      deviceMetadata: req.deviceMetadata,
+    };
+
+    const updatedSub: StoredSubmission = {
+      ...existing,
+      currentRevisionNumber: newRevisionNumber,
+      lastEditedAt: now,
+      lastEditReason: req.editReason,
+      lastEditedBy: userId,
+      answers: req.answers,
+      otherSpecifyValues: req.otherSpecifyValues || {},
+      deviceMetadata: req.deviceMetadata || existing.deviceMetadata,
+    };
+
+    // State backups for atomic rollback
+    const prevSubBackup = { ...existing };
+    const prevRevisionsBackup = [...(this.revisions.get(submissionId) || [])];
+    const prevAuditLength = this.auditEvents.length;
+
+    try {
+      // Step 1: Update main submission record
+      this.submissions.set(submissionId, updatedSub);
+
+      // Step 2: Append new revision row
+      const revList = this.revisions.get(submissionId) || [];
+      revList.push(newRevision);
+      this.revisions.set(submissionId, revList);
+
+      // Step 3: Record revision idempotency key
+      this.idempotencyRecords.set(idempotencyIndexKey, `${submissionId}:rev:${newRevisionNumber}`);
+
+      // Step 4: Queue / update export job for Google Sheets worker
+      let exportJob = Array.from(this.exportJobs.values()).find((j) => j.submissionId === submissionId);
+      if (exportJob) {
+        exportJob.status = 'pending';
+        exportJob.nextRetryAt = now;
+        exportJob.updatedAt = now;
+      } else {
+        exportJob = {
+          jobId: crypto.randomUUID(),
+          submissionId,
+          status: 'pending',
+          attempts: 0,
+          maxAttempts: 10,
+          lastAttemptAt: null,
+          nextRetryAt: now,
+          errorMessage: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        this.exportJobs.set(exportJob.jobId, exportJob);
+      }
+
+      // Step 5: Write immutable audit event: submission_amended
+      this.auditEvents.push({
+        auditEventId: crypto.randomUUID(),
+        occurredAt: now,
+        actorType: 'user',
+        actorId: userId,
+        action: 'submission_amended',
+        resourceType: 'submission',
+        resourceId: submissionId,
+        result: 'success',
+        requestId,
+        metadata: {
+          previousRevision: prevRevisionNumber,
+          newRevision: newRevisionNumber,
+          editReason: req.editReason,
+          actorRole: userRole,
+        },
+      });
+
+      return {
+        status: 'amended',
+        submission: updatedSub,
+        revisionNumber: newRevisionNumber,
+      };
+    } catch (err) {
+      // ROLLBACK
+      this.submissions.set(submissionId, prevSubBackup);
+      this.revisions.set(submissionId, prevRevisionsBackup);
+      this.idempotencyRecords.delete(idempotencyIndexKey);
       this.auditEvents.length = prevAuditLength;
       throw err;
     }

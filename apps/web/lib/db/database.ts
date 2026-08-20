@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { DraftRecord, SubmissionQueueItem } from '@aff/form-schema';
+import type { DraftRecord, SubmissionQueueItem, SubmissionRevisionRecord } from '@aff/form-schema';
 import type {
   FormDefinitionRecord,
   LookupDatasetRecord,
@@ -12,6 +12,7 @@ export class AllianceFieldFormsDB extends Dexie {
   lookupDatasets!: Table<LookupDatasetRecord, string>;
   drafts!: Table<DraftRecord, string>;
   submissionQueue!: Table<SubmissionQueueItem, string>;
+  submissionRevisions!: Table<SubmissionRevisionRecord, number>;
   syncEvents!: Table<SyncEventRecord, number>;
   settings!: Table<SettingRecord, string>;
 
@@ -30,6 +31,13 @@ export class AllianceFieldFormsDB extends Dexie {
         'localId, submissionId, idempotencyKey, formId, formVersion, status, retryCount, createdAt, updatedAt',
       syncEvents: '++id, occurredAt, type, status, submissionId',
       settings: 'key, updatedAt',
+    });
+
+    // Schema version 2 - Adds submission revisions tracking
+    this.version(2).stores({
+      submissionQueue:
+        'localId, submissionId, idempotencyKey, formId, formVersion, status, revisionNumber, retryCount, createdAt, updatedAt',
+      submissionRevisions: '++id, submissionId, revisionNumber, createdAt',
     });
   }
 }

@@ -179,13 +179,15 @@ export const SubmissionAnswerValueSchema = z.union([
 
 export const CreateSubmissionRequestSchema = z.object({
   submissionId: z.string().uuid(),
-  idempotencyKey: z.string().uuid(),
+  idempotencyKey: z.string().min(1),
   formId: z.string().min(1),
   formVersion: z.string().min(1),
   lookupDatasetVersion: z.string().min(1),
   answers: z.record(SubmissionAnswerValueSchema),
   otherSpecifyValues: z.record(z.string()).optional(),
   clientSubmittedAt: z.string().datetime(),
+  revisionNumber: z.number().int().positive().optional().default(1),
+  editReason: z.string().optional(),
   deviceMetadata: z
     .object({
       userAgent: z.string().optional(),
@@ -196,11 +198,30 @@ export const CreateSubmissionRequestSchema = z.object({
 });
 export type CreateSubmissionRequest = z.infer<typeof CreateSubmissionRequestSchema>;
 
+export const AmendSubmissionRequestSchema = z.object({
+  submissionId: z.string().uuid(),
+  idempotencyKey: z.string().min(1),
+  revisionNumber: z.number().int().min(2),
+  editReason: z.string().min(3, 'A reason for editing (at least 3 characters) is required.'),
+  answers: z.record(SubmissionAnswerValueSchema),
+  otherSpecifyValues: z.record(z.string()).optional(),
+  clientEditedAt: z.string().datetime(),
+  deviceMetadata: z
+    .object({
+      userAgent: z.string().optional(),
+      platform: z.string().optional(),
+      appVersion: z.string().optional(),
+    })
+    .optional(),
+});
+export type AmendSubmissionRequest = z.infer<typeof AmendSubmissionRequestSchema>;
+
 export const SubmissionResponseSchema = z.object({
   submissionId: z.string().uuid(),
-  idempotencyKey: z.string().uuid(),
-  status: z.enum(['accepted', 'duplicate']),
+  idempotencyKey: z.string().min(1),
+  status: z.enum(['accepted', 'duplicate', 'amended']),
   canonicalAcceptedAt: z.string().datetime(),
+  revisionNumber: z.number().int().positive().optional().default(1),
   exportStatus: z.enum(['pending', 'processing', 'exported', 'failed']),
   message: z.string(),
 });
@@ -216,6 +237,9 @@ export const SubmissionDetailResponseSchema = z.object({
   submittedBy: z.string(),
   clientSubmittedAt: z.string().datetime(),
   serverAcceptedAt: z.string().datetime(),
+  revisionNumber: z.number().int().positive().optional().default(1),
+  lastEditedAt: z.string().datetime().nullable().optional(),
+  lastEditReason: z.string().nullable().optional(),
   exportStatus: z.enum(['pending', 'processing', 'exported', 'failed']),
   exportAttempts: z.number(),
   lastExportError: z.string().nullable().optional(),

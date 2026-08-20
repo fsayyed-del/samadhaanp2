@@ -4,17 +4,15 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { OfflineBanner } from './OfflineBanner';
-import { AuthProvider, useAuth } from '../lib/auth/auth-context';
+import { AuthProvider } from '../lib/auth/auth-context';
 import { cn } from '@aff/ui';
 
 function NavigationHeader() {
   const pathname = usePathname();
-  const { user, setDevRole } = useAuth();
 
   const navLinks = [
     { href: '/', label: 'Forms' },
     { href: '/sync', label: 'Sync Centre' },
-    { href: '/settings', label: 'Settings' },
   ];
 
   return (
@@ -35,46 +33,26 @@ function NavigationHeader() {
           </div>
         </Link>
 
-        {/* Navigation & User Identity */}
-        <div className="flex items-center gap-3">
-          <nav className="flex items-center gap-1 sm:gap-2">
-            {navLinks.map((link) => {
-              const isActive = pathname === link.href;
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={cn(
-                    'px-2.5 py-1.5 rounded-md text-xs font-semibold transition-colors',
-                    isActive
-                      ? 'bg-[hsl(210,80%,95%)] text-[hsl(210,80%,35%)]'
-                      : 'text-[hsl(220,15%,35%)] hover:bg-[hsl(215,20%,94%)]',
-                  )}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* User Profile / Role Selector */}
-          {user && (
-            <div className="hidden sm:flex items-center gap-1.5 pl-3 border-l border-[hsl(215,18%,88%)]">
-              <span className="text-[11px] text-[hsl(215,12%,45%)]">Role:</span>
-              <select
-                aria-label="Current User Role"
-                value={user.roles[0] || 'enumerator'}
-                onChange={(e) => setDevRole(e.target.value as any)}
-                className="text-[11px] font-bold bg-[hsl(215,20%,95%)] text-[hsl(220,15%,20%)] px-2 py-0.5 rounded border border-[hsl(215,18%,82%)] focus:outline-hidden"
+        {/* Standard User-Facing Navigation */}
+        <nav className="flex items-center gap-1 sm:gap-2">
+          {navLinks.map((link) => {
+            const isActive = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  'px-3 py-1.5 rounded-md text-xs font-semibold transition-colors',
+                  isActive
+                    ? 'bg-[hsl(210,80%,95%)] text-[hsl(210,80%,35%)]'
+                    : 'text-[hsl(220,15%,35%)] hover:bg-[hsl(215,20%,94%)]',
+                )}
               >
-                <option value="enumerator">Enumerator</option>
-                <option value="supervisor">Supervisor</option>
-                <option value="administrator">Administrator</option>
-                <option value="reporting_viewer">Viewer</option>
-              </select>
-            </div>
-          )}
-        </div>
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
       </div>
     </header>
   );

@@ -80,6 +80,8 @@ export class ClientSyncEngine {
         answers: item.payload,
         otherSpecifyValues: item.otherSpecifyValues || {},
         clientSubmittedAt: item.createdAt,
+        revisionNumber: item.revisionNumber || 1,
+        editReason: item.editReason,
         deviceMetadata: {
           userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'Node/Client',
           platform: typeof navigator !== 'undefined' ? navigator.platform : 'Unknown',
@@ -93,8 +95,11 @@ export class ClientSyncEngine {
       // 1. Try external API if configured
       if (apiBase && apiBase !== '') {
         try {
-          res = await fetch(`${apiBase}/v1/submissions`, {
-            method: 'POST',
+          const endpoint = item.revisionNumber && item.revisionNumber > 1
+            ? `${apiBase}/v1/submissions/${item.submissionId}/revisions`
+            : `${apiBase}/v1/submissions`;
+          res = await fetch(endpoint, {
+            method: item.revisionNumber && item.revisionNumber > 1 ? 'PUT' : 'POST',
             headers: {
               'Content-Type': 'application/json',
               'Idempotency-Key': item.idempotencyKey,
@@ -146,7 +151,10 @@ export class ClientSyncEngine {
           type: 'submission_success',
           submissionId: item.submissionId,
           status: 'synced',
-          message: 'Synced successfully to canonical PostgreSQL database',
+          message:
+            item.revisionNumber && item.revisionNumber > 1
+              ? `Synced amendment (Revision ${item.revisionNumber}) successfully to canonical database`
+              : 'Synced successfully to canonical PostgreSQL database',
         });
 
         return true;

@@ -5,22 +5,27 @@ export async function POST(req: Request) {
     const body = await req.json();
     const submissionId = body.submissionId || crypto.randomUUID();
     const idempotencyKey = req.headers.get('idempotency-key') || body.idempotencyKey;
+    const revisionNumber = body.revisionNumber || 1;
     const now = new Date().toISOString();
 
     return NextResponse.json(
       {
-        status: 'accepted',
+        status: revisionNumber > 1 ? 'amended' : 'accepted',
         submissionId,
         idempotencyKey,
+        revisionNumber,
         canonicalAcceptedAt: now,
         exportStatus: 'queued_for_sheets',
-        message: 'Submission successfully recorded on authoritative server.',
+        message:
+          revisionNumber > 1
+            ? `Submission amendment (Revision ${revisionNumber}) successfully recorded on server.`
+            : 'Submission successfully recorded on authoritative server.',
       },
       {
-        status: 201,
+        status: revisionNumber > 1 ? 200 : 201,
         headers: {
           'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
           'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key',
         },
       },
@@ -36,12 +41,16 @@ export async function POST(req: Request) {
   }
 }
 
+export async function PUT(req: Request) {
+  return POST(req);
+}
+
 export async function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
     headers: {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization, Idempotency-Key',
     },
   });

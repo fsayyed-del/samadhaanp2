@@ -173,6 +173,22 @@ export interface SubmissionQueueItem {
   lastAttemptAt?: string;
   lastErrorCode?: string;
   lastSafeErrorMessage?: string;
+  revisionNumber?: number;
+  editReason?: string;
+  lastEditedAt?: string;
+  editedBy?: string;
+}
+
+/** Historical revision snapshot of an edited submission */
+export interface SubmissionRevisionRecord {
+  id?: number;
+  submissionId: string;
+  revisionNumber: number;
+  payload: Record<string, unknown>;
+  otherSpecifyValues?: Record<string, string>;
+  editReason: string;
+  editedBy?: string;
+  createdAt: string;
 }
 
 /** Draft survey response stored locally */

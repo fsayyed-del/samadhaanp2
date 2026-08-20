@@ -49,6 +49,16 @@ export default function SettingsPage() {
     }
   };
 
+  const handleResetEndpoint = () => {
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('aff_api_endpoint');
+      setApiEndpoint('');
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 3000);
+      handleTestReachability();
+    }
+  };
+
   const handleTestReachability = async () => {
     setIsTesting(true);
     setReachabilityStatus('Testing connection...');
@@ -127,7 +137,14 @@ export default function SettingsPage() {
 
             {/* Quick Presets */}
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-[10px] text-[hsl(215,12%,50%)] font-medium">Presets:</span>
+              <button
+                type="button"
+                onClick={handleResetEndpoint}
+                className="text-[10px] font-bold px-2 py-0.5 rounded bg-[hsl(145,60%,92%)] hover:bg-[hsl(145,60%,85%)] text-[hsl(145,65%,25%)] transition-colors"
+              >
+                Reset to Default (Built-in Serverless API)
+              </button>
+              <span className="text-[10px] text-[hsl(215,12%,50%)] font-medium ml-1">External Presets:</span>
               <button
                 type="button"
                 onClick={() => {

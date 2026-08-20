@@ -29,11 +29,16 @@ import { DraftService } from '../../lib/drafts/draft-service';
 import { SubmissionService } from '../../lib/sync/submission-service';
 import { ClientSyncEngine } from '../../lib/sync/sync-engine';
 import { LookupService } from '../../lib/lookups/lookup-service';
+import { EditReasonModal } from '../sync/EditReasonModal';
+import { useAuth } from '../../lib/auth/auth-context';
 import type { SelectOption } from '@aff/ui';
 
 export interface FormRendererProps {
   formDef: FormDefinition;
   initialDraft: DraftRecord;
+  isEditing?: boolean;
+  editSubmissionId?: string;
+  nextRevisionNumber?: number;
   onNavigateHome?: () => void;
   onNavigateSyncCentre?: () => void;
 }
@@ -41,9 +46,13 @@ export interface FormRendererProps {
 export function FormRenderer({
   formDef,
   initialDraft,
+  isEditing,
+  editSubmissionId,
+  nextRevisionNumber,
   onNavigateHome,
   onNavigateSyncCentre,
 }: FormRendererProps) {
+  const { user } = useAuth();
   const [draft, setDraft] = React.useState<DraftRecord>(initialDraft);
   const [currentSectionIndex, setCurrentSectionIndex] = React.useState<number>(
     initialDraft.currentSectionIndex || 0,
@@ -55,6 +64,7 @@ export function FormRenderer({
   const [submittedItem, setSubmittedItem] = React.useState<SubmissionQueueItem | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
   const [isSyncing, setIsSyncing] = React.useState<boolean>(false);
+  const [isReasonModalOpen, setIsReasonModalOpen] = React.useState<boolean>(false);
 
   // State / District / ART Centre dynamic lookup options
   const [states, setStates] = React.useState<SelectOption[]>([]);
@@ -257,26 +267,36 @@ export function FormRenderer({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Submit survey
+  // Submit survey (New or Amendment)
   const handleSubmitSurvey = async () => {
+    // Full form validation check
+    const fullValidationErrors = validateForm(
+      formDef.sections,
+      draft.answers,
+      draft.otherSpecifyValues,
+    );
+
+    if (fullValidationErrors.size > 0) {
+      setSectionErrors(fullValidationErrors);
+      setIsReviewMode(true);
+      alert('Please complete all required questions before submitting.');
+      return;
+    }
+
+    // If editing existing submission, require explicit reason before saving
+    if (isEditing && editSubmissionId) {
+      setIsReasonModalOpen(true);
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      // Full form validation check
-      const fullValidationErrors = validateForm(
-        formDef.sections,
-        draft.answers,
-        draft.otherSpecifyValues,
+      // Queue new submission into immutable outbox
+      const result = await SubmissionService.queueDraftForSubmission(
+        draft,
+        formDef,
+        user?.userId || 'enumerator',
       );
-
-      if (fullValidationErrors.size > 0) {
-        setSectionErrors(fullValidationErrors);
-        setIsReviewMode(true);
-        alert('Please complete all required questions before submitting.');
-        return;
-      }
-
-      // Queue into immutable outbox
-      const result = await SubmissionService.queueDraftForSubmission(draft, formDef);
       if (result.success && result.item) {
         setSubmittedItem(result.item);
 
@@ -296,6 +316,46 @@ export function FormRenderer({
     } catch (err) {
       console.error('[Submit] Error submitting survey:', err);
       alert('Could not save submission to device. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Confirm amendment with reason
+  const handleConfirmRevision = async (editReason: string) => {
+    if (!editSubmissionId) return;
+    setIsSubmitting(true);
+    try {
+      const result = await SubmissionService.queueAmendmentForSubmission(
+        editSubmissionId,
+        draft,
+        formDef,
+        editReason,
+        user?.userId || 'enumerator',
+      );
+
+      if (result.success && result.item) {
+        setIsReasonModalOpen(false);
+        setSubmittedItem(result.item);
+
+        // Attempt immediate background sync of revision
+        setIsSyncing(true);
+        ClientSyncEngine.processQueue()
+          .then(async () => {
+            if (result.item) {
+              const refreshed = await SubmissionService.getQueueItem(result.item.localId);
+              if (refreshed) setSubmittedItem(refreshed);
+            }
+          })
+          .finally(() => {
+            setIsSyncing(false);
+          });
+      } else if (result.errors) {
+        alert('Validation failed: ' + Array.from(result.errors.values()).flat().join(', '));
+      }
+    } catch (err: any) {
+      console.error('[Amendment] Error saving revision:', err);
+      alert('Could not save revision: ' + (err.message || 'Unknown error'));
     } finally {
       setIsSubmitting(false);
     }
@@ -343,6 +403,35 @@ export function FormRenderer({
 
   return (
     <div className="max-w-3xl mx-auto pb-24 px-4 sm:px-6">
+      {/* Amendment Edit Reason Modal */}
+      {isEditing && editSubmissionId && (
+        <EditReasonModal
+          submissionId={editSubmissionId}
+          nextRevisionNumber={nextRevisionNumber || 2}
+          isOpen={isReasonModalOpen}
+          onClose={() => setIsReasonModalOpen(false)}
+          onConfirm={handleConfirmRevision}
+          isSubmitting={isSubmitting}
+        />
+      )}
+
+      {/* Editing Warning Banner */}
+      {isEditing && editSubmissionId && (
+        <div className="mb-4 p-4 rounded-xl bg-[hsl(38,90%,96%)] border border-[hsl(38,80%,80%)] text-[hsl(38,90%,25%)] text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-center gap-2">
+            <svg className="w-5 h-5 text-[hsl(38,90%,40%)] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+            <span>
+              Editing submission <strong className="font-mono">{editSubmissionId.slice(0, 8)}…</strong> (Revision {nextRevisionNumber || 2}). This will update the existing record.
+            </span>
+          </div>
+          <span className="font-bold text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-[hsl(38,90%,88%)] text-[hsl(38,90%,20%)] self-start sm:self-auto">
+            Amendment Mode
+          </span>
+        </div>
+      )}
+
       {/* Top sticky progress & autosave header */}
       <div className="sticky top-0 z-30 bg-background/95 backdrop-blur-md pt-4 pb-3 border-b border-[hsl(215,18%,88%)] mb-6">
         <div className="flex items-center justify-between gap-2 mb-3">

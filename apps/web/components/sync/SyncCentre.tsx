@@ -1,18 +1,23 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
 import { Card, Button, Badge } from '@aff/ui';
 import { SubmissionService } from '../../lib/sync/submission-service';
 import { ClientSyncEngine } from '../../lib/sync/sync-engine';
 import { checkApiReachability } from '../../lib/sync/reachability';
+import { ArtCentreSurveyV1 } from '@aff/form-schema';
+import { SubmissionViewModal } from './SubmissionViewModal';
 import type { SubmissionQueueItem } from '@aff/form-schema';
 
 export function SyncCentre() {
+  const router = useRouter();
   const [items, setItems] = React.useState<SubmissionQueueItem[]>([]);
   const [isSyncing, setIsSyncing] = React.useState<boolean>(false);
   const [isReachable, setIsReachable] = React.useState<boolean>(true);
   const [lastCheckTime, setLastCheckTime] = React.useState<string>('');
   const [expandedId, setExpandedId] = React.useState<string | null>(null);
+  const [viewingItem, setViewingItem] = React.useState<SubmissionQueueItem | null>(null);
 
   const loadQueue = React.useCallback(async () => {
     try {
@@ -52,6 +57,10 @@ export function SyncCentre() {
     }
   };
 
+  const handleEditSubmission = (item: SubmissionQueueItem) => {
+    router.push(`/survey/edit-${item.submissionId}`);
+  };
+
   const pendingCount = items.filter(
     (i) => i.status === 'ready_to_sync' || i.status === 'failed_retryable',
   ).length;
@@ -59,6 +68,20 @@ export function SyncCentre() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
+      {/* Read-only Submission View Modal */}
+      {viewingItem && (
+        <SubmissionViewModal
+          item={viewingItem}
+          formDef={ArtCentreSurveyV1}
+          onClose={() => setViewingItem(null)}
+          onEdit={() => {
+            const target = viewingItem;
+            setViewingItem(null);
+            handleEditSubmission(target);
+          }}
+        />
+      )}
+
       {/* Header & Status Card */}
       <Card className="p-6 bg-white border border-[hsl(215,18%,82%)] shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[hsl(215,18%,90%)] pb-4">
@@ -70,7 +93,7 @@ export function SyncCentre() {
               Synchronization Centre
             </h2>
             <p className="text-xs text-[hsl(215,12%,40%)] mt-0.5">
-              Manage outbox records and view transmission status to PostgreSQL and Google Sheets.
+              Manage outbox records, review complete submissions, and track amendments with full revision history.
             </p>
           </div>
 
@@ -139,38 +162,73 @@ export function SyncCentre() {
               const isSynced = item.status === 'synced';
               const isRetryable = item.status === 'failed_retryable';
               const isAttention = item.status === 'failed_requires_attention';
+              const isAmended = (item.revisionNumber || 1) > 1;
 
               return (
                 <Card
                   key={item.localId}
                   className="p-4 sm:p-5 border-[hsl(215,18%,85%)] hover:border-[hsl(215,18%,75%)] transition-colors shadow-xs space-y-3"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <Badge status={item.status}>
                           {isSynced
-                            ? 'Synced successfully'
+                            ? isAmended
+                              ? 'Synced successfully — Updated'
+                              : 'Synced successfully'
                             : isRetryable
                               ? 'Could not sync yet'
                               : isAttention
                                 ? 'Needs attention'
-                                : 'Ready to sync'}
+                                : isAmended
+                                  ? `Ready to sync (Rev ${item.revisionNumber})`
+                                  : 'Ready to sync'}
                         </Badge>
+
+                        {isAmended && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[hsl(210,80%,92%)] text-[hsl(210,80%,30%)] border border-[hsl(210,80%,85%)]">
+                            Revision {item.revisionNumber}
+                          </span>
+                        )}
+
                         <span className="text-xs font-mono text-[hsl(220,15%,35%)] font-semibold truncate max-w-[200px]">
                           ID: {item.submissionId.slice(0, 8)}...
                         </span>
                       </div>
+
                       <p className="text-[11px] text-[hsl(215,12%,45%)]">
-                        Saved: {new Date(item.createdAt).toLocaleString()} • Retries: {item.retryCount}
+                        Saved: {new Date(item.createdAt).toLocaleString()}
+                        {item.lastEditedAt && (
+                          <span> • Edited: {new Date(item.lastEditedAt).toLocaleString()}</span>
+                        )}
+                        {item.retryCount > 0 && <span> • Retries: {item.retryCount}</span>}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    {/* Action Buttons: View, Edit, Retry, Details */}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setViewingItem(item)}
+                        className="text-xs h-8 px-3 font-semibold"
+                      >
+                        View
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleEditSubmission(item)}
+                        className="text-xs h-8 px-3 font-semibold"
+                      >
+                        Edit
+                      </Button>
+
                       {!isSynced && (
                         <Button
                           size="sm"
-                          variant="outline"
                           onClick={() => handleRetrySingle(item)}
                           disabled={isSyncing || !isReachable}
                           className="text-xs h-8 px-3"
@@ -183,14 +241,14 @@ export function SyncCentre() {
                         size="sm"
                         variant="ghost"
                         onClick={() => setExpandedId(isExpanded ? null : item.localId)}
-                        className="text-xs h-8 px-2.5"
+                        className="text-xs h-8 px-2.5 text-[hsl(215,12%,45%)]"
                       >
-                        {isExpanded ? 'Hide Details' : 'Details'}
+                        {isExpanded ? 'Hide' : 'Audit'}
                       </Button>
                     </div>
                   </div>
 
-                  {/* Diagnostic details */}
+                  {/* Diagnostic / Revision details */}
                   {isExpanded && (
                     <div className="p-3.5 rounded-lg bg-[hsl(215,20%,97%)] border border-[hsl(215,18%,88%)] text-xs space-y-2 pt-3">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
@@ -204,13 +262,20 @@ export function SyncCentre() {
                         </div>
                         <div>
                           <span className="font-semibold text-[hsl(215,12%,45%)] block">
-                            Idempotency Key:
+                            Active Idempotency Key:
                           </span>
                           <span className="font-mono text-[hsl(220,15%,20%)] break-all select-all font-medium">
                             {item.idempotencyKey}
                           </span>
                         </div>
                       </div>
+
+                      {item.editReason && (
+                        <div className="p-2.5 rounded bg-[hsl(210,80%,97%)] border border-[hsl(210,80%,85%)] text-[hsl(210,80%,25%)]">
+                          <span className="font-bold block">Latest Edit Reason (Revision {item.revisionNumber}):</span>
+                          <span>{item.editReason}</span>
+                        </div>
+                      )}
 
                       {item.lastSafeErrorMessage && (
                         <div className="p-2.5 rounded bg-[hsl(38,90%,96%)] border border-[hsl(38,80%,80%)] text-[hsl(38,90%,25%)]">
