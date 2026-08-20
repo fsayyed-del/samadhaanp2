@@ -1,22 +1,24 @@
-Subject: Alliance Field Forms Application – Access and Installation
+================================================================================
+MENTAL HEALTH ASSESSMENT AMONG PLHIV — NACO ART SERVICES
+================================================================================
 
 Dear [Name],
 
-We are pleased to share the Alliance Field Forms application for completing the national ART Centre mental-health needs survey.
+We invite you to participate in the Mental Health Assessment among PLHIV survey for ART Centres.
 
-The application supports offline data entry, automatic saving, secure synchronisation, and resuming incomplete forms when connectivity is restored.
+The application supports offline data entry, automatic draft saving, and instant background synchronisation when connected.
 
-Direct Links:
-- View Google Sheet: https://docs.google.com/spreadsheets/d/1SRf2kRKmQoQbE0MiTdV-p1JMevxCg15of5_2_3mdas4/edit?gid=1307574629#gid=1307574629
-- Install Application: https://online-survey-of-mental-health-need.vercel.app/install
+--------------------------------------------------------------------------------
+[ START SURVEY ]
+Link: https://online-survey-of-mental-health-need.vercel.app
+--------------------------------------------------------------------------------
 
-Installation instructions:
-- Android/Chrome: Open "Install Application" and select "Install app".
-- Desktop Chrome/Edge: Select the install icon in the browser address bar.
-- iPhone/iPad: Open the link in Safari, tap Share, then select "Add to Home Screen".
+QUICK INSTALLATION TIPS (OPTIONAL):
+• Android / Chrome: Open the link and tap "Install app" from the browser menu (⋮).
+• iPhone / iPad: Open in Safari, tap Share, then tap "Add to Home Screen".
+• Desktop: Click the Install icon in your browser address bar.
 
-Please use the View Google Sheet button to inspect submitted records, and Install Application to deploy the PWA.
-
+================================================================================
 Regards,
 Farid Sayyed | State Programme Manager
 fsayyed@allianceindia.org
@@ -25,3 +27,4 @@ T +91-11-4536-7700 (direct) | M +91-90-0461-1981
 India HIV/AIDS Alliance
 6 Community Centre, Zamrudpur, Kailash Colony Extension, New Delhi 110048
 T +91-11-4536-7700
+================================================================================

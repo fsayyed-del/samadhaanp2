@@ -1896,33 +1896,21 @@ function generateDeploymentEmailHtml(recipientName) {
 
               <!-- Intro Paragraph -->
               <p style="margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#334155;">
-                We are pleased to share the <strong>Alliance Field Forms</strong> application for completing the national ART Centre mental-health needs survey.
+                We invite you to participate in the <strong>Mental Health Assessment among PLHIV</strong> survey for ART Centres.
               </p>
-              <p style="margin:0 0 20px 0;font-size:14px;line-height:1.6;color:#334155;">
-                The application supports offline data entry, automatic saving, secure synchronisation, and resuming incomplete forms when connectivity is restored.
+              <p style="margin:0 0 24px 0;font-size:14px;line-height:1.6;color:#334155;">
+                The application supports offline data entry, automatic draft saving, and instant background synchronisation when connected.
               </p>
 
-              <!-- Two Prominent CTA Buttons -->
-              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:24px;">
+              <!-- Single Prominent CTA Button: Start Survey -->
+              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin:24px 0;">
                 <tr>
-                  <td style="padding-bottom:12px;">
-                    <!-- Button 1: View Google Sheet -->
-                    <table border="0" cellpadding="0" cellspacing="0" style="display:inline-block;margin-right:12px;margin-bottom:8px;">
+                  <td align="center">
+                    <table border="0" cellpadding="0" cellspacing="0">
                       <tr>
-                        <td align="center" style="border-radius:6px;background-color:#0f766e;">
-                          <a href="https://docs.google.com/spreadsheets/d/1SRf2kRKmQoQbE0MiTdV-p1JMevxCg15of5_2_3mdas4/edit?gid=1307574629#gid=1307574629" target="_blank" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:6px;">
-                            View Google Sheet &rarr;
-                          </a>
-                        </td>
-                      </tr>
-                    </table>
-
-                    <!-- Button 2: Install Application -->
-                    <table border="0" cellpadding="0" cellspacing="0" style="display:inline-block;margin-bottom:8px;">
-                      <tr>
-                        <td align="center" style="border-radius:6px;background-color:#f0b429;">
-                          <a href="https://online-survey-of-mental-health-need.vercel.app/install" target="_blank" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:bold;color:#1f2937;text-decoration:none;border-radius:6px;">
-                            Install Application &rarr;
+                        <td align="center" style="border-radius:8px;background-color:#0f766e;">
+                          <a href="https://online-survey-of-mental-health-need.vercel.app" target="_blank" style="display:inline-block;padding:14px 36px;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px;letter-spacing:0.3px;">
+                            Start Survey &rarr;
                           </a>
                         </td>
                       </tr>
@@ -1936,32 +1924,28 @@ function generateDeploymentEmailHtml(recipientName) {
                 <tr>
                   <td style="padding:16px 18px;">
                     <h4 style="margin:0 0 10px 0;font-size:13.5px;font-weight:bold;color:#1e293b;">
-                      &#128242; Installation Instructions by Device:
+                      &#128242; Quick Installation Tips (Optional):
                     </h4>
                     <table border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size:12.5px;color:#334155;line-height:1.6;">
                       <tr>
                         <td style="padding-bottom:6px;">
-                          &bull; <strong>Android / Chrome:</strong> Open <a href="https://online-survey-of-mental-health-need.vercel.app/install" style="color:#0f766e;font-weight:bold;">Install Application</a> and select <strong>Install app</strong>.
+                          &bull; <strong>Android / Chrome:</strong> Open the link and tap <strong>Install app</strong> from the browser menu (⋮).
                         </td>
                       </tr>
                       <tr>
                         <td style="padding-bottom:6px;">
-                          &bull; <strong>Desktop Chrome / Edge:</strong> Select the <strong>install icon</strong> in the browser address bar.
+                          &bull; <strong>iPhone / iPad:</strong> Open in Safari, tap <strong>Share</strong>, then tap <strong>Add to Home Screen</strong>.
                         </td>
                       </tr>
                       <tr>
                         <td>
-                          &bull; <strong>iPhone / iPad:</strong> Open the link in Safari, tap <strong>Share</strong>, then select <strong>Add to Home Screen</strong>.
+                          &bull; <strong>Desktop:</strong> Click the <strong>Install</strong> icon in your browser address bar for desktop access.
                         </td>
                       </tr>
                     </table>
                   </td>
                 </tr>
               </table>
-
-              <p style="margin:0 0 20px 0;font-size:13px;line-height:1.5;color:#64748b;">
-                Please use the <strong>Open Application</strong> button if you only want to access the form without installing it.
-              </p>
 
               <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;" />
 
@@ -1994,7 +1978,7 @@ function generateDeploymentEmailHtml(recipientName) {
           <!-- Footer Bar -->
           <tr>
             <td style="background-color:#f8fafc;padding:12px 28px;border-top:1px solid #e2e8f0;text-align:center;font-size:11px;color:#94a3b8;">
-              Alliance India &bull; ART Centre Mental Health Needs Assessment Platform &bull; PWA Version 1.0.0
+              Mental Health Assessment among PLHIV &bull; NACO ART Centre Platform &bull; PWA Version 1.0.0
             </td>
           </tr>
         </table>
@@ -2010,24 +1994,23 @@ function generateDeploymentEmailHtml(recipientName) {
  */
 function generateDeploymentEmailText(recipientName) {
   const name = recipientName || 'Colleagues';
-  return `Subject: Alliance Field Forms Application – Access and Installation
+  return `Subject: Mental Health Assessment among PLHIV – Access Survey
 
 Dear ${name},
 
-We are pleased to share the Alliance Field Forms application for completing the ART Centre mental-health needs survey.
+We invite you to participate in the Mental Health Assessment among PLHIV survey for ART Centres.
 
-The application supports offline data entry, automatic saving, secure synchronisation, and resuming incomplete forms when connectivity is restored.
+The application supports offline data entry, automatic draft saving, and instant background synchronisation when connected.
 
-Direct Links:
-- View Google Sheet: https://docs.google.com/spreadsheets/d/1SRf2kRKmQoQbE0MiTdV-p1JMevxCg15of5_2_3mdas4/edit?gid=1307574629#gid=1307574629
-- Install Application: https://online-survey-of-mental-health-need.vercel.app/install
+--------------------------------------------------------------------------------
+[ START SURVEY ]
+Link: https://online-survey-of-mental-health-need.vercel.app
+--------------------------------------------------------------------------------
 
-Installation instructions:
-- Android/Chrome: Open "Install Application" and select "Install app".
-- Desktop Chrome/Edge: Select the install icon in the browser address bar.
-- iPhone/iPad: Open the link in Safari, tap Share, then select "Add to Home Screen".
-
-Please use the "Open Application" button if you only want to access the form without installing it.
+QUICK INSTALLATION TIPS (OPTIONAL):
+• Android / Chrome: Open the link and tap "Install app" from the browser menu (⋮).
+• iPhone / iPad: Open in Safari, tap Share, then tap "Add to Home Screen".
+• Desktop: Click the Install icon in your browser address bar.
 
 Regards,
 Farid Sayyed | State Programme Manager
