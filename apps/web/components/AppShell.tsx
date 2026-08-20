@@ -13,7 +13,7 @@ function NavigationHeader() {
 
   const navLinks = [
     { href: '/', label: 'Forms' },
-    { href: '/sync', label: 'Sync Centre' },
+    { href: '/sync', label: 'Submitted Surveys' },
   ];
 
   return (

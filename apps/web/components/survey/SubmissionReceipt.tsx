@@ -50,7 +50,7 @@ export function SubmissionReceipt({
   let statusTone: 'success' | 'progress' | 'warning' | 'error' = 'progress';
 
   if (item.status === 'failed_requires_attention' || item.status === 'conflict') {
-    statusText = 'Action needed — please open Sync Centre';
+    statusText = 'Action needed — please open Submitted Surveys';
     statusTone = 'error';
   } else if (item.status === 'failed_retryable' || sheetsStatus === 'failed') {
     statusText = 'Saved on this device — we will try again automatically';
@@ -314,7 +314,7 @@ export function SubmissionReceipt({
                 onClick={onGoToSyncCentre}
                 className="text-[11px] font-semibold text-[hsl(210,80%,40%)] hover:underline"
               >
-                Open Sync Centre &rarr;
+                View in Submitted Surveys &rarr;
               </button>
             </div>
           </div>

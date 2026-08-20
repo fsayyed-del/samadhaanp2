@@ -109,16 +109,19 @@ export function FormLibrary({
             className="p-3.5 rounded-lg bg-[hsl(210,80%,98%)] border border-[hsl(210,80%,85%)] cursor-pointer hover:bg-[hsl(210,80%,95%)] transition-colors"
           >
             <span className="text-[11px] font-semibold text-[hsl(210,80%,35%)] block">
-              Pending Outbox Sync
+              Waiting to be Sent
             </span>
             <span className="text-xl font-bold text-[hsl(210,80%,30%)] tabular-nums">
               {pendingSyncCount}
             </span>
           </div>
 
-          <div className="p-3.5 rounded-lg bg-[hsl(145,60%,97%)] border border-[hsl(145,50%,85%)] col-span-2 sm:col-span-1">
+          <div
+            onClick={onGoToSyncCentre}
+            className="p-3.5 rounded-lg bg-[hsl(145,60%,97%)] border border-[hsl(145,50%,85%)] col-span-2 sm:col-span-1 cursor-pointer hover:bg-[hsl(145,60%,94%)] transition-colors"
+          >
             <span className="text-[11px] font-semibold text-[hsl(145,65%,28%)] block">
-              Total Device Submissions
+              Submitted Surveys
             </span>
             <span className="text-xl font-bold text-[hsl(145,65%,25%)] tabular-nums">
               {queueItems.length}
