@@ -1,17 +1,18 @@
+// ============================================================================
+// Alliance Field Forms - Authoritative Form Definition
+// Survey: Online Survey of Mental Health Needs, Services and Integration within ART Services
+// Version: 1.0.0
+// Target: ART Centre Doctors (SMO/MO) and ART Counsellors
+// ============================================================================
+
 import type { FormDefinition } from '../types';
 
-/**
- * Authoritative Form Definition
- * Form: Online Survey of Mental Health Needs, Services and Integration within ART Services
- * Version: 1.0.0
- * Target: ART Centre Doctors (SMO/MO) and ART Counsellors
- */
 export const ArtCentreSurveyV1: FormDefinition = {
   formId: 'art-centre-mental-health',
   version: '1.0.0',
   title: 'Online Survey of Mental Health Needs, Services and Integration within ART Services',
   description:
-    'Authoritative assessment of mental health needs, existing services, screening practices, and referral systems at National ART Centres.',
+    'Authoritative digital assessment instrument for NACO ART Centre Medical Officers and Counsellors across India.',
   sections: [
     // Consent Section
     {
@@ -50,30 +51,42 @@ export const ArtCentreSurveyV1: FormDefinition = {
           type: 'select',
           label: '1. State / Union Territory',
           required: true,
+          lookupSource: 'states',
         },
         {
           id: 'q2_district',
           type: 'select',
           label: '2. District',
           required: true,
+          lookupSource: 'districts',
         },
         {
           id: 'q3_art_centre',
           type: 'select',
           label: '3. Name of ART Centre',
           required: true,
+          lookupSource: 'art_centres',
         },
         {
           id: 'q4_role',
           type: 'single',
           label: '4. Current role / designation at the ART Centre',
           required: true,
-          otherSpecifyForOptionId: 'other',
           options: [
-            { id: 'doctor', label: 'Doctor (SMO/MO)' },
-            { id: 'counsellor', label: 'ART Counsellor' },
-            { id: 'other', label: 'Other (Please specify)' },
+            {
+              id: 'doctor',
+              label: 'Doctor (SMO/MO)',
+            },
+            {
+              id: 'counsellor',
+              label: 'ART Counsellor',
+            },
+            {
+              id: 'other',
+              label: 'Other (Please specify)',
+            },
           ],
+          otherSpecifyForOptionId: 'other',
         },
       ],
     },
@@ -83,7 +96,7 @@ export const ArtCentreSurveyV1: FormDefinition = {
       id: 'section_2_mental_health_needs',
       title: 'Section 2: Mental Health Needs Among PLHIV',
       description:
-        'Assessment of mental health conditions, clinical priorities, vulnerable groups, and care-journey points.',
+        'Assessment of mental health conditions, vulnerabilities, and critical care-journey points.',
       questions: [
         {
           id: 'q5_prevalence',
@@ -92,11 +105,30 @@ export const ArtCentreSurveyV1: FormDefinition = {
             '5. In your estimate, what proportion of PLHIV visiting your ART Centre experience significant mental health or psychosocial concerns?',
           required: true,
           options: [
-            { id: 'less_than_10', label: 'Less than 10%' },
-            { id: '10_to_25', label: '10% to 25%' },
-            { id: '26_to_50', label: '26% to 50%' },
-            { id: 'more_than_50', label: 'More than 50%' },
-            { id: 'unsure', label: 'Unsure / Unable to estimate' },
+            {
+              id: 'very_common',
+              label: 'Very common (81–100%)',
+            },
+            {
+              id: 'common',
+              label: 'Common (61–80%)',
+            },
+            {
+              id: 'moderately_common',
+              label: 'Moderately common (41–60%)',
+            },
+            {
+              id: 'uncommon',
+              label: 'Uncommon (21–40%)',
+            },
+            {
+              id: 'rare_never',
+              label: 'Rare/Never (0–20%)',
+            },
+            {
+              id: 'unable_to_estimate',
+              label: 'Unable to estimate',
+            },
           ],
         },
         {
@@ -105,47 +137,58 @@ export const ArtCentreSurveyV1: FormDefinition = {
           label:
             '6. Which mental health conditions or psychosocial concerns are frequently encountered among PLHIV at your ART Centre? (Select all that apply)',
           required: true,
-          otherSpecifyForOptionId: 'other',
           options: [
             {
               id: 'depression',
-              label: 'Depression / Low mood / Loss of interest',
+              label: 'Depression',
             },
             {
-              id: 'anxiety',
-              label: 'Anxiety / Panic / Excessive worry',
+              id: 'anxiety_panic',
+              label: 'Anxiety or panic disorders',
             },
             {
-              id: 'suicide_risk',
-              label: 'Suicidal ideation / Self-harm risk',
+              id: 'schizophrenia',
+              label: 'Schizophrenia',
             },
             {
-              id: 'alcohol_use',
-              label: 'Alcohol use disorder / Harmful alcohol use',
+              id: 'bipolar',
+              label: 'Bipolar disorder',
             },
             {
-              id: 'substance_use',
-              label: 'Substance / Drug use disorder (illicit or non-prescription)',
+              id: 'adhd',
+              label: 'Attention-deficit/hyperactivity disorder (ADHD)',
             },
             {
-              id: 'severe_mental_disorders',
-              label: 'Severe mental disorders / Psychosis',
+              id: 'epilepsy',
+              label: 'Epilepsy',
             },
             {
-              id: 'sleep_disorders',
-              label: 'Sleep disturbances / Insomnia',
+              id: 'dementia',
+              label: "Dementia, including Alzheimer's disease",
             },
             {
-              id: 'cognitive_concerns',
-              label: 'Cognitive impairment / Memory or concentration difficulties',
+              id: 'suicidal_thoughts',
+              label: 'Suicidal thoughts or self-harm concerns',
             },
             {
-              id: 'grief_adjustment',
-              label: 'Grief / Adjustment difficulties / Stigma-related distress',
+              id: 'alcohol_substance_disorders',
+              label: 'Alcohol and other substance-use disorders',
+            },
+            {
+              id: 'stigma_discrimination',
+              label: 'HIV-related stigma or discrimination',
             },
             {
               id: 'other',
               label: 'Other (Please specify)',
+            },
+          ],
+          otherSpecifyForOptionId: 'other',
+          validation: [
+            {
+              type: 'min_selections',
+              value: 1,
+              message: 'Please select at least one condition or concern.',
             },
           ],
         },
@@ -160,7 +203,14 @@ export const ArtCentreSurveyV1: FormDefinition = {
           options: [
             {
               id: 'none_of_selected',
-              label: 'None of the selected concerns require expert/specialised support.',
+              label: 'None of the selected concerns require expert/specialised support',
+            },
+          ],
+          validation: [
+            {
+              type: 'min_selections',
+              value: 1,
+              message: 'Please select at least one option, or choose "None of the selected concerns require expert/specialised support".',
             },
           ],
         },
@@ -170,43 +220,78 @@ export const ArtCentreSurveyV1: FormDefinition = {
           label:
             '8. Which specific groups or sub-populations of PLHIV have greater or distinct mental health needs at your facility? (Select all that apply)',
           required: true,
-          otherSpecifyForOptionId: 'other',
           options: [
             {
-              id: 'adolescents_young_plhiv',
-              label: 'Adolescents and young PLHIV (10–24 years)',
+              id: 'adolescents_young_adults',
+              label: 'Adolescents and young adults',
+            },
+            {
+              id: 'women',
+              label: 'Women',
+            },
+            {
+              id: 'men',
+              label: 'Men',
+            },
+            {
+              id: 'transgender_people',
+              label: 'Transgender people',
+            },
+            {
+              id: 'msm',
+              label: 'Men who have sex with men (MSM)',
+            },
+            {
+              id: 'pwid',
+              label: 'People who inject drugs (PWID)',
+            },
+            {
+              id: 'sex_workers',
+              label: 'Sex workers',
+            },
+            {
+              id: 'migrants_mobile_populations',
+              label: 'Migrants or mobile populations',
+            },
+            {
+              id: 'newly_diagnosed_plhiv',
+              label: 'Newly diagnosed PLHIV',
+            },
+            {
+              id: 'long_term_art_clients',
+              label: 'Long-term ART clients',
+            },
+            {
+              id: 'clients_treatment_failure',
+              label: 'Clients experiencing treatment failure',
+            },
+            {
+              id: 'clients_advanced_hiv',
+              label: 'Clients with advanced HIV disease',
             },
             {
               id: 'pregnant_postpartum_women',
-              label: 'Pregnant and postpartum women living with HIV',
+              label: 'Pregnant or postpartum women',
             },
             {
-              id: 'key_populations',
-              label: 'Key populations (FSW, MSM, TG persons, PWID)',
+              id: 'older_adults_50_plus',
+              label: 'Older adults (50 years and above)',
             },
             {
-              id: 'elderly_plhiv',
-              label: 'Elderly PLHIV (50+ years)',
-            },
-            {
-              id: 'second_third_line_art',
-              label: 'PLHIV on second-line or third-line ART regimens',
-            },
-            {
-              id: 'unsuppressed_viral_load',
-              label: 'PLHIV with unsuppressed viral load or treatment failure',
-            },
-            {
-              id: 'co_infections',
-              label: 'PLHIV with TB or other opportunistic co-infections',
-            },
-            {
-              id: 'orphan_vulnerable_children',
-              label: 'Orphans and vulnerable children affected by HIV',
+              id: 'clients_experiencing_violence',
+              label: 'Clients experiencing violence',
             },
             {
               id: 'other',
               label: 'Other (Please specify)',
+            },
+          ],
+          otherSpecifyForOptionId: 'other',
+          validation: [
+            {
+              type: 'min_selections',
+              value: 1,
+              message: 'Please select at least one vulnerable group.',
             },
           ],
         },
@@ -216,39 +301,54 @@ export const ArtCentreSurveyV1: FormDefinition = {
           label:
             '9. At which points in the HIV care journey do mental health concerns most critically require attention at your ART Centre? (Select all that apply)',
           required: true,
-          otherSpecifyForOptionId: 'other',
           options: [
             {
-              id: 'pre_post_test_counselling',
-              label: 'At HIV diagnosis / Pre- and post-test counselling',
+              id: 'at_after_hiv_diagnosis',
+              label: 'At or immediately after HIV diagnosis',
             },
             {
-              id: 'art_initiation',
-              label: 'At ART initiation / Baseline preparation',
+              id: 'art_initiation_early_phase',
+              label: 'ART initiation or early phase of ART',
             },
             {
-              id: 'early_treatment_followup',
-              label: 'During early treatment follow-up (first 6 months)',
+              id: 'routine_long_term_care',
+              label: 'Routine long-term HIV care',
             },
             {
-              id: 'routine_refills',
-              label: 'During routine ART refill visits / Long-term maintenance',
+              id: 'suspected_confirmed_failure',
+              label: 'Suspected or confirmed treatment failure',
             },
             {
-              id: 'viral_load_monitoring',
-              label: 'At viral load monitoring / Suspected viral failure',
+              id: 'advanced_hiv_deterioration',
+              label: 'Advanced HIV disease or clinical deterioration',
             },
             {
-              id: 'regimen_switch',
-              label: 'During regimen switch to second- or third-line ART',
+              id: 'pregnancy_postpartum_period',
+              label: 'Pregnancy or postpartum period',
             },
             {
-              id: 'loss_to_followup_tracking',
-              label: 'During tracking and re-engagement of clients lost to follow-up (LTFU)',
+              id: 'adolescence_transition',
+              label: 'Adolescence or transition to adult care',
+            },
+            {
+              id: 'status_disclosure_events',
+              label: 'HIV status disclosure-related events',
+            },
+            {
+              id: 'major_crises',
+              label: 'Major family, social, or economic crises',
             },
             {
               id: 'other',
               label: 'Other (Please specify)',
+            },
+          ],
+          otherSpecifyForOptionId: 'other',
+          validation: [
+            {
+              type: 'min_selections',
+              value: 1,
+              message: 'Please select at least one care-journey point.',
             },
           ],
         },
@@ -260,7 +360,7 @@ export const ArtCentreSurveyV1: FormDefinition = {
       id: 'section_3_treatment_impact',
       title: 'Section 3: Impact of Mental Health Problems on HIV Treatment and Care',
       description:
-        'Severity ratings of mental health impact on treatment adherence, viral suppression, retention, and quality of life.',
+        'Severity of impact of comorbid mental health problems on specific HIV care and clinical outcomes.',
       questions: [
         {
           id: 'q10_impact_matrix',
@@ -286,16 +386,22 @@ export const ArtCentreSurveyV1: FormDefinition = {
               { id: 'col_unable_to_assess', label: 'Unable to assess' },
             ],
           },
+          validation: [
+            {
+              type: 'all_rows_required',
+              message: 'Please answer all 6 rows of the impact assessment.',
+            },
+          ],
         },
       ],
     },
 
     // Section 4: Identification, Screening and Risk Response
     {
-      id: 'section_4_screening_risk',
+      id: 'section_4_identification_screening',
       title: 'Section 4: Identification, Screening and Risk Response',
       description:
-        'Current screening tools, clinical identification approaches, and staff confidence levels.',
+        'Current detection approaches, standardised screening instruments, and staff clinical confidence.',
       questions: [
         {
           id: 'q11_identification_approaches',
@@ -303,35 +409,46 @@ export const ArtCentreSurveyV1: FormDefinition = {
           label:
             '11. How are mental health or psychosocial concerns currently identified among PLHIV at your ART Centre? (Select all that apply)',
           required: true,
-          otherSpecifyForOptionId: 'other',
           options: [
             {
-              id: 'routine_counselling_observation',
-              label: 'Routine observation and exploration during adherence counselling',
+              id: 'routine_clinical_enquiry_doctor',
+              label: 'Routine clinical enquiry by a doctor',
             },
             {
-              id: 'doctor_clinical_consultation',
-              label: 'Clinical consultation and examination by the Medical Officer',
+              id: 'assessment_by_art_counsellor',
+              label: 'Assessment by an ART Counsellor',
             },
             {
-              id: 'client_self_disclosure',
-              label: 'Spontaneous self-disclosure or help-seeking by the client/caregiver',
+              id: 'routine_use_screening_tool',
+              label: 'Routine use of a structured screening tool',
             },
             {
-              id: 'structured_screening_tools',
-              label: 'Structured screening using standardised questionnaires/tools',
+              id: 'formal_psychiatric_assessment',
+              label: 'Formal psychiatric or mental health assessment',
             },
             {
-              id: 'peer_educator_community_referral',
-              label: 'Identification and referral by Care & Support Centres (CSC) or peer educators',
+              id: 'client_self_report',
+              label: 'Client self-report or unsolicited disclosure',
             },
             {
-              id: 'no_formal_approach',
-              label: 'No formal or systematic identification approach is currently in place',
+              id: 'concerns_when_apparent',
+              label: 'Concerns are identified only when they become apparent',
+            },
+            {
+              id: 'no_routine_approach',
+              label: 'No routine or standardised approach is in place',
             },
             {
               id: 'other',
               label: 'Other (Please specify)',
+            },
+          ],
+          otherSpecifyForOptionId: 'other',
+          validation: [
+            {
+              type: 'min_selections',
+              value: 1,
+              message: 'Please select at least one identification approach.',
             },
           ],
         },
@@ -341,36 +458,51 @@ export const ArtCentreSurveyV1: FormDefinition = {
           label:
             '12. Which structured screening tools (if any) are currently used at your ART Centre? (Select all that apply)',
           required: true,
-          exclusiveOptionIds: ['no_structured_tool'],
-          otherSpecifyForOptionId: 'other',
+          exclusiveOptionIds: ['none'],
           options: [
             {
-              id: 'phq2_phq9',
-              label: 'Patient Health Questionnaire (PHQ-2 / PHQ-9) for depression',
+              id: 'phq_2',
+              label: 'PHQ-2',
             },
             {
-              id: 'gad7',
-              label: 'Generalized Anxiety Disorder scale (GAD-7)',
+              id: 'phq_9',
+              label: 'PHQ-9',
             },
             {
-              id: 'audit_cage',
-              label: 'Alcohol use screening tool (AUDIT / AUDIT-C / CAGE)',
+              id: 'gad_2',
+              label: 'GAD-2',
             },
             {
-              id: 'dast_assist',
-              label: 'Substance use screening tool (DAST / ASSIST)',
+              id: 'gad_7',
+              label: 'GAD-7',
             },
             {
-              id: 'columbia_suicide_scale',
-              label: 'Suicide risk screening tool / Protocol (e.g. C-SSRS)',
+              id: 'audit',
+              label: 'AUDIT',
             },
             {
-              id: 'no_structured_tool',
-              label: 'No structured or standardised screening tool is currently used',
+              id: 'srq_20',
+              label: 'SRQ-20',
+            },
+            {
+              id: 'ghq',
+              label: 'GHQ',
+            },
+            {
+              id: 'none',
+              label: 'None',
             },
             {
               id: 'other',
-              label: 'Other (Please specify)',
+              label: 'Other tool (Please specify)',
+            },
+          ],
+          otherSpecifyForOptionId: 'other',
+          validation: [
+            {
+              type: 'min_selections',
+              value: 1,
+              message: 'Please select tools currently used, or select "None".',
             },
           ],
         },
@@ -404,6 +536,12 @@ export const ArtCentreSurveyV1: FormDefinition = {
               { id: 'col_not_part_of_role', label: 'Not part of my role' },
             ],
           },
+          validation: [
+            {
+              type: 'all_rows_required',
+              message: 'Please answer all 3 rows of the clinical confidence assessment.',
+            },
+          ],
         },
       ],
     },
@@ -412,8 +550,7 @@ export const ArtCentreSurveyV1: FormDefinition = {
     {
       id: 'section_5_services_referrals',
       title: 'Section 5: Existing Services and Referral Systems',
-      description:
-        'Adequacy of current mental health services, referral pathways, feedback mechanisms, and destinations.',
+      description: 'Adequacy of current on-site care and external mental health linkages.',
       questions: [
         {
           id: 'q14_service_adequacy',
@@ -423,24 +560,24 @@ export const ArtCentreSurveyV1: FormDefinition = {
           required: true,
           options: [
             {
-              id: 'completely_adequate',
-              label: 'Completely adequate — all mental health needs are met effectively',
+              id: 'highly_adequate',
+              label: 'Highly adequate',
             },
             {
-              id: 'moderately_adequate',
-              label: 'Moderately adequate — basic needs are met but specialised care is limited',
-            },
-            {
-              id: 'partially_adequate',
-              label: 'Partially adequate — significant gaps exist for most mental health needs',
+              id: 'adequate',
+              label: 'Adequate',
             },
             {
               id: 'inadequate',
-              label: 'Inadequate — very minimal or no dedicated services available',
+              label: 'Inadequate',
+            },
+            {
+              id: 'no_services_available',
+              label: 'No mental health services available',
             },
             {
               id: 'unable_to_assess',
-              label: 'Unable to assess / Not sure',
+              label: 'Unable to assess',
             },
           ],
         },
@@ -453,17 +590,19 @@ export const ArtCentreSurveyV1: FormDefinition = {
           options: [
             {
               id: 'formal_documented_pathway',
-              label:
-                'Formal, documented referral pathway with established linkages (e.g., SOP, designated focal person)',
+              label: 'A formal, documented referral pathway is available',
             },
             {
-              id: 'informal_ad_hoc_pathway',
-              label:
-                'Informal / ad-hoc referral based on personal contacts or case-by-case requests',
+              id: 'informal_ad_hoc_arrangements',
+              label: 'Informal or ad hoc referral arrangements are used',
             },
             {
-              id: 'no_referral_pathway',
-              label: 'No established referral pathway or mechanism exists',
+              id: 'no_referral_mechanism',
+              label: 'No referral mechanism is available',
+            },
+            {
+              id: 'dont_know',
+              label: "Don't know",
             },
           ],
         },
@@ -475,24 +614,20 @@ export const ArtCentreSurveyV1: FormDefinition = {
           required: true,
           options: [
             {
-              id: 'always_or_almost_always',
-              label: 'Always or almost always (75%–100% of referrals)',
+              id: 'routinely_received',
+              label: 'Routinely received',
             },
             {
-              id: 'often',
-              label: 'Often (50%–74% of referrals)',
+              id: 'sometimes_received',
+              label: 'Sometimes received',
             },
             {
-              id: 'sometimes',
-              label: 'Sometimes (25%–49% of referrals)',
+              id: 'never_received',
+              label: 'Never received',
             },
             {
-              id: 'rarely_or_never',
-              label: 'Rarely or never (<25% of referrals)',
-            },
-            {
-              id: 'not_applicable_no_referrals',
-              label: 'Not applicable — no referrals are made',
+              id: 'not_applicable',
+              label: 'Not applicable',
             },
           ],
         },
@@ -503,40 +638,46 @@ export const ArtCentreSurveyV1: FormDefinition = {
             '17. When referring a patient for external mental health care, where do you typically refer them? (Select all that apply)',
           required: true,
           exclusiveOptionIds: ['no_referral_available'],
-          otherSpecifyForOptionId: 'other',
           options: [
             {
-              id: 'district_hospital_psychiatry',
-              label: 'Psychiatry department at District Hospital',
+              id: 'dmhp_services',
+              label: 'District Mental Health Programme (DMHP) services',
             },
             {
-              id: 'medical_college_psychiatry',
-              label: 'Psychiatry department at Medical College / Tertiary Hospital',
+              id: 'medical_college_govt_hospital_psychiatry',
+              label: 'Psychiatry Department at a Medical College or other government hospital',
             },
             {
-              id: 'dmhp_clinic',
-              label:
-                'District Mental Health Programme (DMHP) clinic / Community Health Centre (CHC)',
+              id: 'govt_deaddiction_centre',
+              label: 'Government de-addiction centre or substance-use treatment service',
             },
             {
-              id: 'tele_manas',
-              label: 'Tele-MANAS national helpline (14416 / 1800-891-4416)',
+              id: 'private_psychiatrist_psychologist',
+              label: 'Private psychiatrist or psychologist',
             },
             {
-              id: 'private_psychiatrist',
-              label: 'Private psychiatrist / Private mental health clinic',
+              id: 'ngo_cbo',
+              label: 'NGO or Community-Based Organisation (CBO)',
             },
             {
-              id: 'ngo_deaddiction_counselling',
-              label: 'NGO / Community-based de-addiction or counselling centre',
-            },
-            {
-              id: 'no_referral_available',
-              label: 'No referral destination is currently available.',
+              id: 'tele_mental_health_service',
+              label: 'Tele-Mental Health Service (for example, Tele-MANAS)',
             },
             {
               id: 'other',
               label: 'Other (Please specify)',
+            },
+            {
+              id: 'no_referral_available',
+              label: 'No referral destination is currently available',
+            },
+          ],
+          otherSpecifyForOptionId: 'other',
+          validation: [
+            {
+              type: 'min_selections',
+              value: 1,
+              message: 'Please select referral destinations, or choose "No referral destination is currently available".',
             },
           ],
         },
@@ -547,13 +688,11 @@ export const ArtCentreSurveyV1: FormDefinition = {
             '18. Among the referral destinations selected in Question 17, which is your PRIMARY / most frequently used pathway?',
           required: true,
           carryForwardFrom: 'q17_referral_destinations',
-          visibleWhen: [
-            {
-              field: 'q17_referral_destinations',
-              operator: 'excludes',
-              value: 'no_referral_available',
-            },
-          ],
+          visibleWhen: {
+            field: 'q17_referral_destinations',
+            operator: 'excludes',
+            value: 'no_referral_available',
+          },
         },
       ],
     },
@@ -563,24 +702,30 @@ export const ArtCentreSurveyV1: FormDefinition = {
       id: 'section_6_recommendations',
       title: 'Section 6: Recommendations',
       description:
-        'Please provide three actionable recommendations to strengthen mental health integration within ART services (e.g. policy, programme, service-delivery, workforce, financing, screening, referral, or coordination).',
+        'Three actionable recommendations for improving mental health integration within ART services.',
       questions: [
         {
           id: 'q19_rec1',
           type: 'text',
           label: '19.1 Recommendation 1',
+          description:
+            'Actionable policy, programme, service-delivery, workforce, financing, screening, referral, or coordination recommendation.',
           required: true,
         },
         {
           id: 'q19_rec2',
           type: 'text',
           label: '19.2 Recommendation 2',
+          description:
+            'Actionable policy, programme, service-delivery, workforce, financing, screening, referral, or coordination recommendation.',
           required: true,
         },
         {
           id: 'q19_rec3',
           type: 'text',
           label: '19.3 Recommendation 3',
+          description:
+            'Actionable policy, programme, service-delivery, workforce, financing, screening, referral, or coordination recommendation.',
           required: true,
         },
       ],

@@ -35,6 +35,7 @@ export const ArtCentreLookupItemSchema = z.object({
   stateName: z.string(),
   districtId: z.string(),
   districtName: z.string(),
+  facilityType: z.string().optional(),
   active: z.boolean().default(true),
 });
 export type ArtCentreLookupItem = z.infer<typeof ArtCentreLookupItemSchema>;

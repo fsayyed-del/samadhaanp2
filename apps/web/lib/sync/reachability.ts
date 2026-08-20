@@ -3,7 +3,7 @@ import type { SyncHealthResponse } from '@aff/contracts';
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
-  'https://artform.duckdns.org';
+  '';
 
 export interface ReachabilityResult {
   isReachable: boolean;
@@ -13,9 +13,14 @@ export interface ReachabilityResult {
 
 /**
  * Actively checks whether the authoritative API server is reachable.
- * Never relies solely on navigator.onLine.
+ * In UI Preview Mode (empty API_BASE), holds local queue and disables external requests.
  */
 export async function checkApiReachability(timeoutMs = 4000): Promise<ReachabilityResult> {
+  // UI Preview Mode - No external sync attempts
+  if (!API_BASE) {
+    return { isReachable: false, error: 'UI Preview Mode — backend sync disabled' };
+  }
+
   // Quick pre-check
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return { isReachable: false, error: 'Device is in offline mode' };

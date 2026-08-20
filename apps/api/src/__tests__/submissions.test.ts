@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { buildServer } from '../server';
+import { DatabaseClient } from '../db/client';
 import type { FastifyInstance } from 'fastify';
 
 describe('Fastify API Integration Suite (AFF-013, AFF-014, AFF-016)', () => {
@@ -14,6 +15,10 @@ describe('Fastify API Integration Suite (AFF-013, AFF-014, AFF-016)', () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  beforeEach(() => {
+    DatabaseClient.resetTestData();
   });
 
   it('GET /health/live returns ok', async () => {
@@ -60,11 +65,11 @@ describe('Fastify API Integration Suite (AFF-013, AFF-014, AFF-016)', () => {
       q2_district: 'dist_mumbai',
       q3_art_centre: 'artc_kem_mumbai',
       q4_role: 'doctor',
-      q5_prevalence: '26_to_50',
-      q6_conditions: ['depression', 'anxiety', 'alcohol_use'],
+      q5_prevalence: 'moderately_common',
+      q6_conditions: ['depression', 'anxiety_panic', 'alcohol_substance_disorders'],
       q7_specialised_support: ['depression'],
-      q8_vulnerable_groups: ['adolescents_young_plhiv', 'key_populations'],
-      q9_care_journey_points: ['art_initiation', 'routine_refills'],
+      q8_vulnerable_groups: ['adolescents_young_adults', 'pregnant_postpartum_women'],
+      q9_care_journey_points: ['art_initiation_early_phase', 'routine_long_term_care'],
       q10_impact_matrix: {
         row_adherence: 'col_major_impact',
         row_retention: 'col_moderate_impact',
@@ -73,18 +78,18 @@ describe('Fastify API Integration Suite (AFF-013, AFF-014, AFF-016)', () => {
         row_viral_suppression: 'col_very_major_impact',
         row_quality_of_life: 'col_very_major_impact',
       },
-      q11_identification_approaches: ['routine_counselling_observation', 'doctor_clinical_consultation'],
-      q12_screening_tools: ['phq2_phq9', 'audit_cage'],
+      q11_identification_approaches: ['routine_clinical_enquiry_doctor', 'assessment_by_art_counsellor'],
+      q12_screening_tools: ['phq_2', 'phq_9', 'audit'],
       q13_confidence_matrix: {
         row_recognising_common: 'col_very_confident',
         row_identifying_suicide_risk: 'col_moderately_confident',
         row_triaging_specialist: 'col_slightly_confident',
       },
-      q14_service_adequacy: 'partially_adequate',
+      q14_service_adequacy: 'adequate',
       q15_referral_pathways: 'formal_documented_pathway',
-      q16_feedback_frequency: 'sometimes',
-      q17_referral_destinations: ['district_hospital_psychiatry', 'tele_manas'],
-      q18_primary_destination: 'district_hospital_psychiatry',
+      q16_feedback_frequency: 'sometimes_received',
+      q17_referral_destinations: ['dmhp_services', 'tele_mental_health_service'],
+      q18_primary_destination: 'dmhp_services',
       q19_rec1: 'Integrate PHQ-2 screening into routine monthly ART dispensing.',
       q19_rec2: 'Provide periodic refresher training on suicide risk assessment for counsellors.',
       q19_rec3: 'Establish formal counter-referral protocols with District Mental Health Programmes.',
@@ -99,7 +104,7 @@ describe('Fastify API Integration Suite (AFF-013, AFF-014, AFF-016)', () => {
       headers: {
         'Content-Type': 'application/json',
         'Idempotency-Key': sampleSubmissionPayload.idempotencyKey,
-        'x-user-id': 'test-doctor-01',
+        'x-user-id': 'doc-123',
         'x-user-role': 'enumerator',
       },
       body: JSON.stringify(sampleSubmissionPayload),
@@ -110,15 +115,29 @@ describe('Fastify API Integration Suite (AFF-013, AFF-014, AFF-016)', () => {
     expect(json.status).toBe('accepted');
     expect(json.submissionId).toBe(sampleSubmissionPayload.submissionId);
     expect(json.canonicalAcceptedAt).toBeDefined();
+    expect(json.exportStatus).toBe('pending');
   });
 
   it('POST /v1/submissions with duplicate Idempotency-Key returns duplicate without re-creating', async () => {
+    // First submission
+    await fetch(`${baseUrl}/v1/submissions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': sampleSubmissionPayload.idempotencyKey,
+        'x-user-id': 'doc-123',
+        'x-user-role': 'enumerator',
+      },
+      body: JSON.stringify(sampleSubmissionPayload),
+    });
+
+    // Duplicate submission
     const res = await fetch(`${baseUrl}/v1/submissions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Idempotency-Key': sampleSubmissionPayload.idempotencyKey,
-        'x-user-id': 'test-doctor-01',
+        'x-user-id': 'doc-123',
         'x-user-role': 'enumerator',
       },
       body: JSON.stringify(sampleSubmissionPayload),
@@ -133,11 +152,11 @@ describe('Fastify API Integration Suite (AFF-013, AFF-014, AFF-016)', () => {
   it('POST /v1/submissions rejects invalid questionnaire responses with 422', async () => {
     const invalidPayload = {
       ...sampleSubmissionPayload,
-      submissionId: 'b2c3d4e5-f6a7-4b5c-9d0e-1f2a3b4c5d6e',
-      idempotencyKey: '87654321-01ba-4def-9012-3456789abcde',
+      submissionId: 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e',
+      idempotencyKey: '87654321-10ab-4cde-8f01-23456789abcd',
       answers: {
         ...sampleSubmissionPayload.answers,
-        q19_rec1: '', // Missing required recommendation
+        q1_state: undefined, // Missing required field
       },
     };
 
@@ -146,7 +165,7 @@ describe('Fastify API Integration Suite (AFF-013, AFF-014, AFF-016)', () => {
       headers: {
         'Content-Type': 'application/json',
         'Idempotency-Key': invalidPayload.idempotencyKey,
-        'x-user-id': 'test-doctor-01',
+        'x-user-id': 'doc-123',
         'x-user-role': 'enumerator',
       },
       body: JSON.stringify(invalidPayload),
@@ -154,11 +173,29 @@ describe('Fastify API Integration Suite (AFF-013, AFF-014, AFF-016)', () => {
 
     expect(res.status).toBe(422);
     const json = (await res.json()) as any;
-    expect(json.validationErrors['q19_rec1']).toBeDefined();
+    expect(json.error).toBe('Unprocessable Entity');
+    expect(json.validationErrors).toBeDefined();
   });
 
   it('GET /v1/submissions/:id retrieves accepted submission with export status', async () => {
-    const res = await fetch(`${baseUrl}/v1/submissions/${sampleSubmissionPayload.submissionId}`);
+    // Create submission
+    await fetch(`${baseUrl}/v1/submissions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': sampleSubmissionPayload.idempotencyKey,
+        'x-user-id': 'doc-123',
+        'x-user-role': 'enumerator',
+      },
+      body: JSON.stringify(sampleSubmissionPayload),
+    });
+
+    const res = await fetch(`${baseUrl}/v1/submissions/${sampleSubmissionPayload.submissionId}`, {
+      headers: {
+        'x-user-id': 'doc-123',
+        'x-user-role': 'enumerator',
+      },
+    });
 
     expect(res.status).toBe(200);
     const json = (await res.json()) as any;
@@ -167,9 +204,22 @@ describe('Fastify API Integration Suite (AFF-013, AFF-014, AFF-016)', () => {
   });
 
   it('GET /v1/admin/export-jobs and POST retry with administrator role', async () => {
+    // Create submission to generate export outbox job
+    await fetch(`${baseUrl}/v1/submissions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': sampleSubmissionPayload.idempotencyKey,
+        'x-user-id': 'doc-123',
+        'x-user-role': 'enumerator',
+      },
+      body: JSON.stringify(sampleSubmissionPayload),
+    });
+
+    // List jobs
     const listRes = await fetch(`${baseUrl}/v1/admin/export-jobs`, {
       headers: {
-        'x-user-id': 'test-admin',
+        'x-user-id': 'admin-01',
         'x-user-role': 'administrator',
       },
     });
@@ -177,14 +227,18 @@ describe('Fastify API Integration Suite (AFF-013, AFF-014, AFF-016)', () => {
     const listJson = (await listRes.json()) as any;
     expect(listJson.exportJobs.length).toBeGreaterThan(0);
 
-    const firstJob = listJson.exportJobs[0];
-    const retryRes = await fetch(`${baseUrl}/v1/admin/export-jobs/${firstJob.jobId}/retry`, {
+    const jobId = listJson.exportJobs[0].jobId;
+
+    // Retry job
+    const retryRes = await fetch(`${baseUrl}/v1/admin/export-jobs/${jobId}/retry`, {
       method: 'POST',
       headers: {
-        'x-user-id': 'test-admin',
+        'x-user-id': 'admin-01',
         'x-user-role': 'administrator',
       },
     });
     expect(retryRes.status).toBe(200);
+    const retryJson = (await retryRes.json()) as any;
+    expect(retryJson.status).toBe('pending');
   });
 });

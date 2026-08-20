@@ -10,7 +10,7 @@ import {
   validateForm,
 } from '../../evaluator';
 
-describe('Authoritative ART Centre Mental Health Survey — Exact Parity & Logic Suite', () => {
+describe('Authoritative ART Centre Mental Health Survey — Verbatim Parity Suite', () => {
   // Snapshot Test: Schema matches approved canonical JSON fixture 1:1
   it('T-000 [Snapshot]: Form schema matches approved canonical fixture exactly', () => {
     expect(JSON.parse(JSON.stringify(ArtCentreSurveyV1))).toEqual(canonicalFixture);
@@ -50,27 +50,27 @@ describe('Authoritative ART Centre Mental Health Survey — Exact Parity & Logic
     expect(validErrors).toEqual([]);
   });
 
-  // T-003: Q5 Prevalence single choice
+  // T-003: Q5 Prevalence single choice (Exact verbatim options)
   it('T-003: Q5 prevalence requires valid single choice selection', () => {
     const q5 = ArtCentreSurveyV1.sections[2]!.questions.find((q) => q.id === 'q5_prevalence')!;
-    expect(validateQuestion(q5, '26_to_50')).toEqual([]);
+    expect(validateQuestion(q5, 'moderately_common')).toEqual([]);
     expect(validateQuestion(q5, undefined).length).toBeGreaterThan(0);
   });
 
-  // T-004: Q6 and Q7 Carry-forward & Exclusivity
+  // T-004: Q6 and Q7 Carry-forward & Exclusivity (Exact verbatim options)
   it('T-004: Q7 carries forward only Q6 selections, and exclusive "None" clears others', () => {
     const q7 = ArtCentreSurveyV1.sections[2]!.questions.find((q) => q.id === 'q7_specialised_support')!;
 
     const sourceAnswers = {
-      q6_conditions: ['depression', 'anxiety', 'suicide_risk'],
+      q6_conditions: ['depression', 'anxiety_panic', 'suicidal_thoughts'],
     };
 
     // Carry forward extracts only Q6 choices
     const eligibleIds = getCarryForwardOptions(q7, sourceAnswers);
-    expect(eligibleIds).toEqual(['depression', 'anxiety', 'suicide_risk']);
+    expect(eligibleIds).toEqual(['depression', 'anxiety_panic', 'suicidal_thoughts']);
 
     // Exclusivity: selecting exclusive option 'none_of_selected' clears others
-    const initialSelection = ['depression', 'anxiety'];
+    const initialSelection = ['depression', 'anxiety_panic'];
     const withExclusive = applyExclusivity(
       [...initialSelection, 'none_of_selected'],
       'none_of_selected',
@@ -87,15 +87,15 @@ describe('Authoritative ART Centre Mental Health Survey — Exact Parity & Logic
     expect(addedCondition).toEqual(['depression']);
   });
 
-  // T-005: Q8 Vulnerable groups and Q9 Care journey points
+  // T-005: Q8 Vulnerable groups and Q9 Care journey points (Exact verbatim options)
   it('T-005: Q8 and Q9 require at least one multi-choice selection', () => {
     const q8 = ArtCentreSurveyV1.sections[2]!.questions.find((q) => q.id === 'q8_vulnerable_groups')!;
     const q9 = ArtCentreSurveyV1.sections[2]!.questions.find((q) => q.id === 'q9_care_journey_points')!;
 
-    expect(validateQuestion(q8, ['adolescents_young_plhiv'])).toEqual([]);
+    expect(validateQuestion(q8, ['adolescents_young_adults'])).toEqual([]);
     expect(validateQuestion(q8, []).length).toBeGreaterThan(0);
 
-    expect(validateQuestion(q9, ['art_initiation'])).toEqual([]);
+    expect(validateQuestion(q9, ['art_initiation_early_phase'])).toEqual([]);
     expect(validateQuestion(q9, []).length).toBeGreaterThan(0);
   });
 
@@ -108,7 +108,6 @@ describe('Authoritative ART Centre Mental Health Survey — Exact Parity & Logic
     const partialMatrix = {
       row_adherence: 'col_major_impact',
       row_retention: 'col_moderate_impact',
-      // Missing other 4 rows
     };
     const errors = validateQuestion(q10, partialMatrix);
     expect(errors.length).toBeGreaterThan(0);
@@ -125,16 +124,16 @@ describe('Authoritative ART Centre Mental Health Survey — Exact Parity & Logic
     expect(validateQuestion(q10, completeMatrix)).toEqual([]);
   });
 
-  // T-007: Q11 Identification approaches & Q12 Screening tools exclusivity
-  it('T-007: Q12 "no_structured_tool" is mutually exclusive', () => {
+  // T-007: Q11 Identification approaches & Q12 Screening tools exclusivity (Exact verbatim options)
+  it('T-007: Q12 "none" is mutually exclusive', () => {
     const q12 = ArtCentreSurveyV1.sections[4]!.questions.find((q) => q.id === 'q12_screening_tools')!;
 
     const selectedWithNone = applyExclusivity(
-      ['phq2_phq9', 'no_structured_tool'],
-      'no_structured_tool',
+      ['phq_2', 'none'],
+      'none',
       q12.exclusiveOptionIds || [],
     );
-    expect(selectedWithNone).toEqual(['no_structured_tool']);
+    expect(selectedWithNone).toEqual(['none']);
   });
 
   // T-008: Q13 Confidence Matrix (3 rows x 6 options)
@@ -151,14 +150,14 @@ describe('Authoritative ART Centre Mental Health Survey — Exact Parity & Logic
     expect(validateQuestion(q13, completeConfidence)).toEqual([]);
   });
 
-  // T-009: Q17 Exclusivity and Q18 Visibility / Carry-forward
+  // T-009: Q17 Exclusivity and Q18 Visibility / Carry-forward (Exact verbatim options)
   it('T-009: Q17 "no_referral_available" is exclusive and hides Q18; otherwise Q18 is visible', () => {
     const q17 = ArtCentreSurveyV1.sections[5]!.questions.find((q) => q.id === 'q17_referral_destinations')!;
     const q18 = ArtCentreSurveyV1.sections[5]!.questions.find((q) => q.id === 'q18_primary_destination')!;
 
     // Exclusivity
     const exclusiveResult = applyExclusivity(
-      ['district_hospital_psychiatry', 'no_referral_available'],
+      ['dmhp_services', 'no_referral_available'],
       'no_referral_available',
       q17.exclusiveOptionIds || [],
     );
@@ -170,13 +169,13 @@ describe('Authoritative ART Centre Mental Health Survey — Exact Parity & Logic
 
     // When valid destinations are chosen, Q18 must be visible
     const answersWithReferral = {
-      q17_referral_destinations: ['district_hospital_psychiatry', 'tele_manas'],
+      q17_referral_destinations: ['dmhp_services', 'tele_mental_health_service'],
     };
     expect(evaluateVisibility(q18.visibleWhen, answersWithReferral)).toBe(true);
 
     // Q18 carries forward only chosen destinations
     const carriedOptions = getCarryForwardOptions(q18, answersWithReferral);
-    expect(carriedOptions).toEqual(['district_hospital_psychiatry', 'tele_manas']);
+    expect(carriedOptions).toEqual(['dmhp_services', 'tele_mental_health_service']);
   });
 
   // T-010: Q19 Three required recommendation fields
@@ -204,11 +203,11 @@ describe('Authoritative ART Centre Mental Health Survey — Exact Parity & Logic
       q2_district: 'dist_mumbai',
       q3_art_centre: 'artc_kem_mumbai',
       q4_role: 'doctor',
-      q5_prevalence: '26_to_50',
-      q6_conditions: ['depression', 'anxiety', 'alcohol_use'],
+      q5_prevalence: 'moderately_common',
+      q6_conditions: ['depression', 'anxiety_panic', 'alcohol_substance_disorders'],
       q7_specialised_support: ['depression'],
-      q8_vulnerable_groups: ['adolescents_young_plhiv', 'key_populations'],
-      q9_care_journey_points: ['art_initiation', 'routine_refills'],
+      q8_vulnerable_groups: ['adolescents_young_adults', 'pregnant_postpartum_women'],
+      q9_care_journey_points: ['art_initiation_early_phase', 'routine_long_term_care'],
       q10_impact_matrix: {
         row_adherence: 'col_major_impact',
         row_retention: 'col_moderate_impact',
@@ -217,18 +216,18 @@ describe('Authoritative ART Centre Mental Health Survey — Exact Parity & Logic
         row_viral_suppression: 'col_very_major_impact',
         row_quality_of_life: 'col_very_major_impact',
       },
-      q11_identification_approaches: ['routine_counselling_observation', 'doctor_clinical_consultation'],
-      q12_screening_tools: ['phq2_phq9', 'audit_cage'],
+      q11_identification_approaches: ['routine_clinical_enquiry_doctor', 'assessment_by_art_counsellor'],
+      q12_screening_tools: ['phq_2', 'phq_9', 'audit'],
       q13_confidence_matrix: {
         row_recognising_common: 'col_very_confident',
         row_identifying_suicide_risk: 'col_moderately_confident',
         row_triaging_specialist: 'col_slightly_confident',
       },
-      q14_service_adequacy: 'partially_adequate',
+      q14_service_adequacy: 'adequate',
       q15_referral_pathways: 'formal_documented_pathway',
-      q16_feedback_frequency: 'sometimes',
-      q17_referral_destinations: ['district_hospital_psychiatry', 'tele_manas'],
-      q18_primary_destination: 'district_hospital_psychiatry',
+      q16_feedback_frequency: 'sometimes_received',
+      q17_referral_destinations: ['dmhp_services', 'tele_mental_health_service'],
+      q18_primary_destination: 'dmhp_services',
       q19_rec1: 'Integrate PHQ-2 screening into routine monthly ART dispensing.',
       q19_rec2: 'Provide periodic refresher training on suicide risk assessment for counsellors.',
       q19_rec3: 'Establish formal counter-referral protocols with District Mental Health Programmes.',

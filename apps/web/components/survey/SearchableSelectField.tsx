@@ -10,6 +10,7 @@ export interface SearchableSelectFieldProps {
   placeholder?: string;
   error?: string | string[];
   disabled?: boolean;
+  allowCustomInput?: boolean;
 }
 
 export function SearchableSelectField({
@@ -19,15 +20,17 @@ export function SearchableSelectField({
   placeholder,
   error,
   disabled,
+  allowCustomInput = true,
 }: SearchableSelectFieldProps) {
   return (
     <Select
       options={options}
       value={value}
       onChange={onChange}
-      placeholder={placeholder}
+      placeholder={placeholder || 'Type or select from list...'}
       error={typeof error === 'string' ? error : undefined}
       disabled={disabled}
+      allowCustomInput={allowCustomInput}
     />
   );
 }

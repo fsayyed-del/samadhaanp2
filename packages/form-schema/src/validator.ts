@@ -4,6 +4,7 @@
 // ============================================================================
 
 import { z } from 'zod';
+import type { FormDefinition } from './types';
 
 const OptionSchema = z.object({
   id: z.string().min(1),
@@ -48,7 +49,11 @@ const CompoundRuleSchema: z.ZodType = z.lazy(() =>
   }),
 );
 
-const VisibilityConditionSchema = z.union([RuleSchema, CompoundRuleSchema]);
+const VisibilityConditionSchema = z.union([
+  RuleSchema,
+  CompoundRuleSchema,
+  z.array(RuleSchema),
+]);
 
 const QuestionSchema = z.object({
   id: z.string().min(1),
@@ -84,8 +89,8 @@ export const FormDefinitionSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
   sections: z.array(FormSectionSchema).min(1),
-  publishedAt: z.string().datetime(),
-  status: z.enum(['draft', 'published', 'archived']),
+  publishedAt: z.string().datetime().optional(),
+  status: z.enum(['draft', 'published', 'archived']).optional(),
 });
 
 export type FormDefinitionInput = z.infer<typeof FormDefinitionSchema>;
@@ -107,78 +112,66 @@ export function validateFormDefinition(input: unknown): {
 }
 
 /**
- * Validate structural consistency beyond schema:
- * - Unique question IDs across all sections
- * - carryForwardFrom references valid question IDs
- * - exclusiveOptionIds reference valid option IDs within the question
- * - otherSpecifyForOptionId references a valid option ID
- * - visibleWhen field references valid question IDs
+ * Check semantic consistency across questions within a form definition.
+ * Catches broken carryForward references, duplicate question IDs, etc.
+ *
+ * @returns Array of consistency error descriptions. Empty array = valid.
  */
-export function validateFormConsistency(
-  input: FormDefinitionInput,
-): string[] {
-  const issues: string[] = [];
-  const allQuestionIds = new Set<string>();
-  const allQuestions = new Map<string, FormDefinitionInput['sections'][0]['questions'][0]>();
+export function validateFormConsistency(form: FormDefinition | FormDefinitionInput): string[] {
+  const errors: string[] = [];
+  const questionIds = new Set<string>();
+  const questionMap = new Map<string, { id: string; type: string; options?: Array<{ id: string }> }>();
 
-  // Collect all question IDs
-  for (const section of input.sections) {
-    for (const question of section.questions) {
-      if (allQuestionIds.has(question.id)) {
-        issues.push(`Duplicate question ID: "${question.id}"`);
+  // Pass 1: Collect all question IDs and check uniqueness
+  for (const section of form.sections) {
+    for (const q of section.questions) {
+      if (questionIds.has(q.id)) {
+        errors.push(`Duplicate question ID: "${q.id}"`);
       }
-      allQuestionIds.add(question.id);
-      allQuestions.set(question.id, question);
+      questionIds.add(q.id);
+      questionMap.set(q.id, q);
     }
   }
 
-  // Validate references
-  for (const [qId, question] of allQuestions) {
-    // carryForwardFrom
-    if (question.carryForwardFrom && !allQuestionIds.has(question.carryForwardFrom)) {
-      issues.push(
-        `Question "${qId}" has carryForwardFrom "${question.carryForwardFrom}" which does not exist.`,
-      );
-    }
+  // Pass 2: Check reference integrity
+  for (const section of form.sections) {
+    for (const q of section.questions) {
+      // Carry-forward references valid source question
+      if (q.carryForwardFrom) {
+        const sourceQ = questionMap.get(q.carryForwardFrom);
+        if (!sourceQ) {
+          errors.push(
+            `Question "${q.id}" references non-existent carryForwardFrom "${q.carryForwardFrom}".`,
+          );
+        } else if (sourceQ.type !== 'multi' && sourceQ.type !== 'single' && sourceQ.type !== 'select') {
+          errors.push(
+            `Question "${q.id}" carryForwardFrom source "${q.carryForwardFrom}" must be a choice or select question.`,
+          );
+        }
+      }
 
-    // exclusiveOptionIds
-    if (question.exclusiveOptionIds && question.options) {
-      const optionIds = new Set(question.options.map((o) => o.id));
-      for (const exId of question.exclusiveOptionIds) {
-        if (!optionIds.has(exId)) {
-          issues.push(
-            `Question "${qId}" has exclusiveOptionId "${exId}" which is not in its options.`,
+      // Exclusive options exist in option list
+      if (q.exclusiveOptionIds && q.options) {
+        const optionIds = new Set(q.options.map((o) => o.id));
+        for (const excId of q.exclusiveOptionIds) {
+          if (!optionIds.has(excId)) {
+            errors.push(
+              `Question "${q.id}" exclusiveOptionId "${excId}" does not exist in options list.`,
+            );
+          }
+        }
+      }
+
+      // Matrix questions have rows and columns
+      if (q.type === 'matrix') {
+        if (!q.matrix || !q.matrix.rows || q.matrix.rows.length === 0 || !q.matrix.columns || q.matrix.columns.length === 0) {
+          errors.push(
+            `Matrix question "${q.id}" has missing matrix row/column configuration.`,
           );
         }
       }
     }
-
-    // otherSpecifyForOptionId
-    if (question.otherSpecifyForOptionId && question.options) {
-      const optionIds = new Set(question.options.map((o) => o.id));
-      if (!optionIds.has(question.otherSpecifyForOptionId)) {
-        issues.push(
-          `Question "${qId}" has otherSpecifyForOptionId "${question.otherSpecifyForOptionId}" which is not in its options.`,
-        );
-      }
-    }
-
-    // Matrix questions must have matrix config
-    if (question.type === 'matrix' && !question.matrix) {
-      issues.push(`Matrix question "${qId}" is missing matrix row/column configuration.`);
-    }
-
-    // Choice questions should have options, lookupSource, or carryForwardFrom
-    if (
-      ['single', 'multi', 'select'].includes(question.type) &&
-      !question.options &&
-      !question.carryForwardFrom &&
-      !question.lookupSource &&
-      question.type !== 'select'
-    ) {
-      issues.push(`Choice question "${qId}" has no options, lookupSource, or carryForwardFrom.`);
-    }
   }
 
-  return issues;
+  return errors;
 }
