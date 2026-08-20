@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  output: 'standalone',
   transpilePackages: ['@aff/contracts', '@aff/form-schema', '@aff/ui'],
   // Headers for PWA security and caching
   async headers() {

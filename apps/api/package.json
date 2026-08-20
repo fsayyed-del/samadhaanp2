@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "bun --watch src/server.ts",
-    "build": "tsc && (mkdir -p apps/web && test -d ../web/.next && cp -r ../web/.next apps/web/.next || true) && (test -d ../web/.next && cp -r ../web/.next ./.next || true)",
+    "build": "tsc && (mkdir -p apps/web && test -d ../web/.next && cp -r ../web/.next apps/web/.next || true) && (test -d ../web/.next && cp -r ../web/.next ./.next || true) && (mkdir -p node_modules && test -d ../../node_modules/.bun && cp -r ../../node_modules/.bun node_modules/.bun || true)",
     "start": "bun dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -30,6 +30,7 @@
     "next": "14.2.35",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "styled-jsx": "^5.1.1",
     "typescript": "^5.5.4",
     "vitest": "^2.1.8"
   }

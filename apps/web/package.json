@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && (mkdir -p ../api/apps/web && cp -r .next ../api/apps/web/.next || true)",
+    "build": "next build && (mkdir -p ../api/apps/web && cp -r .next ../api/apps/web/.next || true) && (mkdir -p ../api/node_modules && cp -r ../../node_modules/.bun ../api/node_modules/.bun || true)",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
@@ -21,6 +21,7 @@
     "next": "14.2.35",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "styled-jsx": "^5.1.1",
     "tailwind-merge": "^2.5.2",
     "zod": "^3.23.8"
   },
