@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -60,7 +62,8 @@
   }
 
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     min-height: 100vh;
     min-height: 100dvh;
   }
@@ -70,4 +73,27 @@
 .touch-target {
   min-height: 44px;
   min-width: 44px;
+}
+
+/* Typewriter Glowing Cursor */
+.typewriter-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background: hsl(210, 80%, 45%);
+  box-shadow:
+    0 0 6px hsl(210, 80%, 45%),
+    0 0 14px hsla(210, 80%, 45%, 0.45);
+  margin-left: 2px;
+  vertical-align: -0.05em;
+  animation: cursor-blink 0.75s infinite ease-in-out;
+}
+
+@keyframes cursor-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
 }
