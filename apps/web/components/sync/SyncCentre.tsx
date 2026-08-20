@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { Card, Button, Badge } from '@aff/ui';
+import { Card, Button } from '@aff/ui';
 import { SubmissionService } from '../../lib/sync/submission-service';
 import { ClientSyncEngine } from '../../lib/sync/sync-engine';
 import { checkApiReachability } from '../../lib/sync/reachability';
@@ -159,9 +159,8 @@ export function SyncCentre() {
           <div className="space-y-3">
             {items.map((item) => {
               const isExpanded = expandedId === item.localId;
-              const isSynced = item.status === 'synced';
-              const isRetryable = item.status === 'failed_retryable';
-              const isAttention = item.status === 'failed_requires_attention';
+              const serverStatus = item.serverStatus || (item.status === 'synced' ? 'synced' : item.status === 'syncing' ? 'syncing' : item.status === 'ready_to_sync' ? 'pending' : 'failed');
+              const sheetsStatus = item.sheetsStatus || (item.status === 'synced' ? 'exported' : 'pending');
               const isAmended = (item.revisionNumber || 1) > 1;
 
               return (
@@ -170,21 +169,59 @@ export function SyncCentre() {
                   className="p-4 sm:p-5 border-[hsl(215,18%,85%)] hover:border-[hsl(215,18%,75%)] transition-colors shadow-xs space-y-3"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <Badge status={item.status}>
-                          {isSynced
-                            ? isAmended
-                              ? 'Synced successfully — Updated'
-                              : 'Synced successfully'
-                            : isRetryable
-                              ? 'Could not sync yet'
-                              : isAttention
-                                ? 'Needs attention'
-                                : isAmended
-                                  ? `Ready to sync (Rev ${item.revisionNumber})`
-                                  : 'Ready to sync'}
-                        </Badge>
+                        {/* 1. Server Status Badge */}
+                        <span
+                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md flex items-center gap-1.5 border ${
+                            serverStatus === 'synced'
+                              ? 'bg-[hsl(145,60%,94%)] text-[hsl(145,65%,25%)] border-[hsl(145,60%,80%)]'
+                              : serverStatus === 'syncing'
+                                ? 'bg-[hsl(210,80%,94%)] text-[hsl(210,80%,30%)] border-[hsl(210,80%,80%)]'
+                                : serverStatus === 'failed'
+                                  ? 'bg-[hsl(0,72%,94%)] text-[hsl(0,72%,35%)] border-[hsl(0,72%,80%)]'
+                                  : 'bg-[hsl(215,20%,94%)] text-[hsl(215,15%,35%)] border-[hsl(215,18%,80%)]'
+                          }`}
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              serverStatus === 'synced'
+                                ? 'bg-[hsl(145,65%,45%)]'
+                                : serverStatus === 'syncing'
+                                  ? 'bg-[hsl(210,80%,50%)] animate-ping'
+                                  : serverStatus === 'failed'
+                                    ? 'bg-[hsl(0,72%,50%)]'
+                                    : 'bg-[hsl(215,15%,60%)]'
+                            }`}
+                          />
+                          Server: {serverStatus === 'synced' ? 'Synced' : serverStatus === 'syncing' ? 'Syncing...' : serverStatus === 'failed' ? 'Failed' : 'Pending'}
+                        </span>
+
+                        {/* 2. Google Sheets Status Badge */}
+                        <span
+                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md flex items-center gap-1.5 border ${
+                            sheetsStatus === 'exported'
+                              ? 'bg-[hsl(160,60%,94%)] text-[hsl(160,70%,25%)] border-[hsl(160,60%,80%)]'
+                              : sheetsStatus === 'exporting'
+                                ? 'bg-[hsl(40,90%,94%)] text-[hsl(40,90%,30%)] border-[hsl(40,90%,80%)]'
+                                : sheetsStatus === 'failed'
+                                  ? 'bg-[hsl(0,72%,94%)] text-[hsl(0,72%,35%)] border-[hsl(0,72%,80%)]'
+                                  : 'bg-[hsl(215,20%,94%)] text-[hsl(215,15%,35%)] border-[hsl(215,18%,80%)]'
+                          }`}
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              sheetsStatus === 'exported'
+                                ? 'bg-[hsl(160,70%,40%)]'
+                                : sheetsStatus === 'exporting'
+                                  ? 'bg-[hsl(40,90%,50%)] animate-pulse'
+                                  : sheetsStatus === 'failed'
+                                    ? 'bg-[hsl(0,72%,50%)]'
+                                    : 'bg-[hsl(215,15%,60%)]'
+                            }`}
+                          />
+                          Sheets: {sheetsStatus === 'exported' ? `Exported ${item.sheetRow ? `(Row ${item.sheetRow})` : ''}` : sheetsStatus === 'exporting' ? 'Exporting...' : sheetsStatus === 'failed' ? 'Export Failed' : 'Pending'}
+                        </span>
 
                         {isAmended && (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[hsl(210,80%,92%)] text-[hsl(210,80%,30%)] border border-[hsl(210,80%,85%)]">
@@ -226,14 +263,14 @@ export function SyncCentre() {
                         Edit
                       </Button>
 
-                      {!isSynced && (
+                      {sheetsStatus !== 'exported' && (
                         <Button
                           size="sm"
                           onClick={() => handleRetrySingle(item)}
                           disabled={isSyncing || !isReachable}
-                          className="text-xs h-8 px-3"
+                          className="text-xs h-8 px-3 font-semibold"
                         >
-                          Retry Sync
+                          Sync to Sheets
                         </Button>
                       )}
 
@@ -277,6 +314,13 @@ export function SyncCentre() {
                         </div>
                       )}
 
+                      {item.lastSheetsError && (
+                        <div className="p-2.5 rounded bg-[hsl(0,72%,96%)] border border-[hsl(0,72%,80%)] text-[hsl(0,72%,35%)]">
+                          <span className="font-bold block">Sheets Sync Error:</span>
+                          <span>{item.lastSheetsError}</span>
+                        </div>
+                      )}
+
                       {item.lastSafeErrorMessage && (
                         <div className="p-2.5 rounded bg-[hsl(38,90%,96%)] border border-[hsl(38,80%,80%)] text-[hsl(38,90%,25%)]">
                           <span className="font-bold block">Status Note:</span>
@@ -284,11 +328,10 @@ export function SyncCentre() {
                         </div>
                       )}
 
-                      {item.serverAcceptedAt && (
-                        <div className="text-[11px] text-[hsl(145,65%,28%)] font-semibold">
-                          Server Confirmed Acceptance: {new Date(item.serverAcceptedAt).toLocaleString()}
-                        </div>
-                      )}
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-[hsl(215,12%,40%)] pt-1 border-t border-[hsl(215,18%,90%)]">
+                        <span>Server Status: {serverStatus.toUpperCase()}</span>
+                        <span>Google Sheets Status: {sheetsStatus.toUpperCase()} {item.sheetRow ? `(Row ${item.sheetRow})` : ''}</span>
+                      </div>
                     </div>
                   )}
                 </Card>

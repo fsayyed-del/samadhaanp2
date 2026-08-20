@@ -178,10 +178,9 @@ describe('Authoritative ART Centre Mental Health Survey — Verbatim Parity Suit
     expect(validateQuestion(q13, completeConfidence)).toEqual([]);
   });
 
-  // T-009: Q17 Exclusivity and Q18 Visibility / Carry-forward (Exact verbatim options)
-  it('T-009: Q17 "no_referral_available" is exclusive and hides Q18; otherwise Q18 is visible', () => {
+  // T-009: Q17 Exclusivity (Exact verbatim options)
+  it('T-009: Q17 "no_referral_available" is exclusive and clears other selections', () => {
     const q17 = ArtCentreSurveyV1.sections[5]!.questions.find((q) => q.id === 'q17_referral_destinations')!;
-    const q18 = ArtCentreSurveyV1.sections[5]!.questions.find((q) => q.id === 'q18_primary_destination')!;
 
     // Exclusivity
     const exclusiveResult = applyExclusivity(
@@ -190,20 +189,6 @@ describe('Authoritative ART Centre Mental Health Survey — Verbatim Parity Suit
       q17.exclusiveOptionIds || [],
     );
     expect(exclusiveResult).toEqual(['no_referral_available']);
-
-    // When exclusive "no_referral_available" is chosen, Q18 must be hidden
-    const answersNoReferral = { q17_referral_destinations: ['no_referral_available'] };
-    expect(evaluateVisibility(q18.visibleWhen, answersNoReferral)).toBe(false);
-
-    // When valid destinations are chosen, Q18 must be visible
-    const answersWithReferral = {
-      q17_referral_destinations: ['dmhp_services', 'tele_mental_health_service'],
-    };
-    expect(evaluateVisibility(q18.visibleWhen, answersWithReferral)).toBe(true);
-
-    // Q18 carries forward only chosen destinations
-    const carriedOptions = getCarryForwardOptions(q18, answersWithReferral);
-    expect(carriedOptions).toEqual(['dmhp_services', 'tele_mental_health_service']);
   });
 
   // T-010: Q19 Three required recommendation fields
@@ -218,18 +203,18 @@ describe('Authoritative ART Centre Mental Health Survey — Verbatim Parity Suit
     expect(validateQuestion(q19_3, undefined).length).toBeGreaterThan(0);
 
     // Non-empty string passes without arbitrary length requirements
-    expect(validateQuestion(q19_1, 'Integrate PHQ-2 into standard ART refill records.')).toEqual([]);
-    expect(validateQuestion(q19_2, 'Train counsellors in basic problem-solving therapy.')).toEqual([]);
-    expect(validateQuestion(q19_3, 'Establish formal MoUs with District Mental Health Programmes.')).toEqual([]);
+    expect(validateQuestion(q19_1, 'Valid recommendation text').length).toBe(0);
+    expect(validateQuestion(q19_2, 'Valid recommendation text').length).toBe(0);
+    expect(validateQuestion(q19_3, 'Valid recommendation text').length).toBe(0);
   });
 
-  // End-to-end full form validation
+  // End-to-end form validation
   it('Validates a complete, valid survey response end-to-end', () => {
-    const fullValidAnswers = {
+    const fullValidAnswers: Record<string, any> = {
       consent: 'agree',
       q1_state: 'state_mh',
       q2_district: 'dist_mumbai',
-      q3_art_centre: 'artc_kem_mumbai',
+      q3_art_centre: 'KEM Hospital ART Centre, Parel',
       q4_role: 'doctor',
       q5_prevalence: 'moderately_common',
       q6_conditions: ['depression', 'anxiety_panic', 'alcohol_substance_disorders'],
@@ -255,7 +240,6 @@ describe('Authoritative ART Centre Mental Health Survey — Verbatim Parity Suit
       q15_referral_pathways: 'formal_documented_pathway',
       q16_feedback_frequency: 'sometimes_received',
       q17_referral_destinations: ['dmhp_services', 'tele_mental_health_service'],
-      q18_primary_destination: 'dmhp_services',
       q19_rec1: 'Integrate PHQ-2 screening into routine monthly ART dispensing.',
       q19_rec2: 'Provide periodic refresher training on suicide risk assessment for counsellors.',
       q19_rec3: 'Establish formal counter-referral protocols with District Mental Health Programmes.',

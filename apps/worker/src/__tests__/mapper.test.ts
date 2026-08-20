@@ -5,7 +5,10 @@ import type { CreateSubmissionRequest } from '@aff/contracts';
 describe('SubmissionReportingMapper (Authoritative Questionnaire)', () => {
   const sampleSubmission: CreateSubmissionRequest = {
     submissionId: 'c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f',
+    idempotencyKey: 'idem-123',
+    formId: 'art-centre-mental-health',
     formVersion: '1.0.0',
+    revisionNumber: 1,
     lookupDatasetVersion: '2026.1.0',
     clientSubmittedAt: '2026-08-20T10:00:00.000Z',
     answers: {
@@ -38,14 +41,11 @@ describe('SubmissionReportingMapper (Authoritative Questionnaire)', () => {
       q15_referral_pathways: 'formal_documented_pathway',
       q16_feedback_frequency: 'sometimes_received',
       q17_referral_destinations: ['dmhp_services', 'tele_mental_health_service'],
-      q18_primary_destination: 'dmhp_services',
       q19_rec1: 'Integrate PHQ-2 screening into routine monthly ART dispensing.',
       q19_rec2: 'Provide periodic refresher training on suicide risk assessment for counsellors.',
       q19_rec3: 'Establish formal counter-referral protocols with District Mental Health Programmes.',
     },
-    otherSpecifyValues: {
-      q4_role: undefined,
-    },
+    otherSpecifyValues: {},
   };
 
   it('maps submission into flat reporting row', () => {
@@ -62,7 +62,6 @@ describe('SubmissionReportingMapper (Authoritative Questionnaire)', () => {
     expect(flat.q10AdherenceImpact).toBe('col_major_impact');
     expect(flat.q10ViralSuppressionImpact).toBe('col_very_major_impact');
     expect(flat.q13RecognisingCommonConfidence).toBe('col_very_confident');
-    expect(flat.q18PrimaryDestination).toBe('dmhp_services');
     expect(flat.q19Recommendation1).toBe(
       'Integrate PHQ-2 screening into routine monthly ART dispensing.',
     );

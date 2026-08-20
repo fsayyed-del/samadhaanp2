@@ -681,19 +681,6 @@ export const ArtCentreSurveyV1: FormDefinition = {
             },
           ],
         },
-        {
-          id: 'q18_primary_destination',
-          type: 'single',
-          label:
-            '18. Among the referral destinations selected in Question 17, which is your PRIMARY / most frequently used pathway?',
-          required: true,
-          carryForwardFrom: 'q17_referral_destinations',
-          visibleWhen: {
-            field: 'q17_referral_destinations',
-            operator: 'excludes',
-            value: 'no_referral_available',
-          },
-        },
       ],
     },
 
@@ -707,7 +694,7 @@ export const ArtCentreSurveyV1: FormDefinition = {
         {
           id: 'q19_rec1',
           type: 'text',
-          label: '19.1 Recommendation 1',
+          label: '18.1 Recommendation 1',
           description:
             'Actionable policy, programme, service-delivery, workforce, financing, screening, referral, or coordination recommendation.',
           required: true,
@@ -715,7 +702,7 @@ export const ArtCentreSurveyV1: FormDefinition = {
         {
           id: 'q19_rec2',
           type: 'text',
-          label: '19.2 Recommendation 2',
+          label: '18.2 Recommendation 2',
           description:
             'Actionable policy, programme, service-delivery, workforce, financing, screening, referral, or coordination recommendation.',
           required: true,
@@ -723,7 +710,7 @@ export const ArtCentreSurveyV1: FormDefinition = {
         {
           id: 'q19_rec3',
           type: 'text',
-          label: '19.3 Recommendation 3',
+          label: '18.3 Recommendation 3',
           description:
             'Actionable policy, programme, service-delivery, workforce, financing, screening, referral, or coordination recommendation.',
           required: true,

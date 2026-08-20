@@ -58,6 +58,44 @@ function doGet(e) {
       return createJsonResponse({ ok: true, message: 'Workbook initialized successfully.' });
     }
 
+    if (action === 'diagnostic' || action === 'reconcile') {
+      const subSheet = ss.getSheetByName('ARTC_Submissions');
+      const records = [];
+      if (subSheet) {
+        const data = subSheet.getDataRange().getValues();
+        for (let r = 2; r < data.length; r++) {
+          if (data[r][0] && String(data[r][0]).trim() !== '') {
+            records.push({
+              row: r + 1,
+              submissionId: String(data[r][0]),
+              revisionNumber: Number(data[r][1]) || 1,
+              syncStatus: String(data[r][3]),
+              submittedAt: String(data[r][4]),
+              exportedAt: String(data[r][5]),
+              stateCode: String(data[r][6]),
+              state: String(data[r][7]),
+              districtCode: String(data[r][8]),
+              district: String(data[r][9]),
+              artCentreCode: String(data[r][10]),
+              artCentre: String(data[r][11]),
+              roleCode: String(data[r][12]),
+              role: String(data[r][13]),
+              isTestData: String(data[r][0]).startsWith('e7d56e43-1234')
+            });
+          }
+        }
+      }
+
+      return createJsonResponse({
+        ok: true,
+        version: SCRIPT_VERSION,
+        spreadsheetId: SPREADSHEET_ID,
+        totalRecords: records.length,
+        records: records,
+        timestamp: new Date().toISOString()
+      });
+    }
+
     if (action === 'verify') {
       const report = generateLiveVerificationReport(ss, targetSubId);
       return createJsonResponse(report);
@@ -296,29 +334,69 @@ function doPost(e) {
 }
 
 /**
- * Format flat wide clinical reporting row matching the approved questionnaire exactly.
+ * Get human-readable label for a single-select question from current submission payload or dictionary.
+ */
+function getAnswerLabel(payload, qId, code) {
+  const labels = (payload && payload.answerLabels) || {};
+  if (labels[qId] && typeof labels[qId] === 'string' && labels[qId].trim() !== '') {
+    return labels[qId];
+  }
+  return formatSingleLabel(code);
+}
+
+/**
+ * Get semicolon-separated human-readable labels for multi-select from current submission payload or dictionary.
+ */
+function getAnswerMultiLabels(payload, qId, codes) {
+  const labels = (payload && payload.answerLabels) || {};
+  if (labels[qId]) {
+    if (Array.isArray(labels[qId]) && labels[qId].length > 0) {
+      return labels[qId].join('; ');
+    }
+    if (typeof labels[qId] === 'string' && labels[qId].trim() !== '') {
+      return labels[qId];
+    }
+  }
+  return formatMultiLabel(codes);
+}
+
+/**
+ * Format flat wide clinical reporting row matching the approved questionnaire exactly with paired Code & Label columns.
  */
 function formatSubmissionsRow(payload) {
   const answers = payload.answers || {};
   const others = payload.otherSpecifyValues || {};
   const isRevision = (payload.revisionNumber || 1) > 1;
 
-  const q1_state = formatSingleLabel(answers.q1_state || others.q1_state || '');
-  const q2_district = formatSingleLabel(answers.q2_district || others.q2_district || '');
-  const q3_art_centre = formatSingleLabel(answers.q3_art_centre || others.q3_art_centre || '');
-  const q4_role = formatSingleLabel(answers.q4_role);
-  const q4_role_other = others.q4_role || '';
-  const q5_prevalence = formatSingleLabel(answers.q5_prevalence);
+  const q1_state_code = answers.q1_state || '';
+  const q1_state = getAnswerLabel(payload, 'q1_state', answers.q1_state || others.q1_state || '');
 
-  const q6_conditions = formatMultiLabel(answers.q6_conditions);
+  const q2_district_code = answers.q2_district || '';
+  const q2_district = getAnswerLabel(payload, 'q2_district', answers.q2_district || others.q2_district || '');
+
+  const q3_art_centre_code = answers.q3_art_centre || '';
+  const q3_art_centre = getAnswerLabel(payload, 'q3_art_centre', answers.q3_art_centre || others.q3_art_centre || '');
+
+  const q4_role_code = answers.q4_role || '';
+  const q4_role = getAnswerLabel(payload, 'q4_role', answers.q4_role || '');
+  const q4_role_other = others.q4_role || '';
+
+  const q5_prevalence_code = answers.q5_prevalence || '';
+  const q5_prevalence = getAnswerLabel(payload, 'q5_prevalence', answers.q5_prevalence || '');
+
+  const q6_conditions_codes = Array.isArray(answers.q6_conditions) ? answers.q6_conditions.join('; ') : (answers.q6_conditions || '');
+  const q6_conditions = getAnswerMultiLabels(payload, 'q6_conditions', answers.q6_conditions);
   const q6_other = others.q6_conditions || '';
 
-  const q7_specialised = formatMultiLabel(answers.q7_specialised_support);
+  const q7_specialised_codes = Array.isArray(answers.q7_specialised_support) ? answers.q7_specialised_support.join('; ') : (answers.q7_specialised_support || '');
+  const q7_specialised = getAnswerMultiLabels(payload, 'q7_specialised_support', answers.q7_specialised_support);
 
-  const q8_groups = formatMultiLabel(answers.q8_vulnerable_groups);
+  const q8_groups_codes = Array.isArray(answers.q8_vulnerable_groups) ? answers.q8_vulnerable_groups.join('; ') : (answers.q8_vulnerable_groups || '');
+  const q8_groups = getAnswerMultiLabels(payload, 'q8_vulnerable_groups', answers.q8_vulnerable_groups);
   const q8_other = others.q8_vulnerable_groups || '';
 
-  const q9_points = formatMultiLabel(answers.q9_care_journey_points);
+  const q9_points_codes = Array.isArray(answers.q9_care_journey_points) ? answers.q9_care_journey_points.join('; ') : (answers.q9_care_journey_points || '');
+  const q9_points = getAnswerMultiLabels(payload, 'q9_care_journey_points', answers.q9_care_journey_points);
   const q9_other = others.q9_care_journey_points || '';
 
   const q10 = answers.q10_impact_matrix || {};
@@ -329,10 +407,12 @@ function formatSubmissionsRow(payload) {
   const q10_5 = formatMatrixColLabel(q10.row_viral_suppression);
   const q10_6 = formatMatrixColLabel(q10.row_quality_of_life);
 
-  const q11_approaches = formatMultiLabel(answers.q11_identification_approaches);
+  const q11_approaches_codes = Array.isArray(answers.q11_identification_approaches) ? answers.q11_identification_approaches.join('; ') : (answers.q11_identification_approaches || '');
+  const q11_approaches = getAnswerMultiLabels(payload, 'q11_identification_approaches', answers.q11_identification_approaches);
   const q11_other = others.q11_identification_approaches || '';
 
-  const q12_tools = formatMultiLabel(answers.q12_screening_tools);
+  const q12_tools_codes = Array.isArray(answers.q12_screening_tools) ? answers.q12_screening_tools.join('; ') : (answers.q12_screening_tools || '');
+  const q12_tools = getAnswerMultiLabels(payload, 'q12_screening_tools', answers.q12_screening_tools);
   const q12_other = others.q12_screening_tools || '';
 
   const q13 = answers.q13_confidence_matrix || {};
@@ -340,14 +420,18 @@ function formatSubmissionsRow(payload) {
   const q13_2 = formatConfidenceColLabel(q13.row_identifying_suicide_risk);
   const q13_3 = formatConfidenceColLabel(q13.row_triaging_specialist);
 
-  const q14_adequacy = formatSingleLabel(answers.q14_service_adequacy);
-  const q15_pathway = formatSingleLabel(answers.q15_referral_pathways);
-  const q16_feedback = formatSingleLabel(answers.q16_feedback_frequency);
+  const q14_adequacy_code = answers.q14_service_adequacy || '';
+  const q14_adequacy = getAnswerLabel(payload, 'q14_service_adequacy', answers.q14_service_adequacy || '');
 
-  const q17_destinations = formatMultiLabel(answers.q17_referral_destinations);
+  const q15_pathway_code = answers.q15_referral_pathways || '';
+  const q15_pathway = getAnswerLabel(payload, 'q15_referral_pathways', answers.q15_referral_pathways || '');
+
+  const q16_feedback_code = answers.q16_feedback_frequency || '';
+  const q16_feedback = getAnswerLabel(payload, 'q16_feedback_frequency', answers.q16_feedback_frequency || '');
+
+  const q17_destinations_codes = Array.isArray(answers.q17_referral_destinations) ? answers.q17_referral_destinations.join('; ') : (answers.q17_referral_destinations || '');
+  const q17_destinations = getAnswerMultiLabels(payload, 'q17_referral_destinations', answers.q17_referral_destinations);
   const q17_other = others.q17_referral_destinations || '';
-
-  const q18_primary = formatSingleLabel(answers.q18_primary_destination);
 
   const q19_1 = answers.q19_rec1 || '';
   const q19_2 = answers.q19_rec2 || '';
@@ -360,17 +444,26 @@ function formatSubmissionsRow(payload) {
     isRevision ? 'synced_revision' : 'synced',
     payload.submittedAt || new Date().toISOString(),
     new Date().toISOString(),
+    q1_state_code,
     q1_state,
+    q2_district_code,
     q2_district,
+    q3_art_centre_code,
     q3_art_centre,
+    q4_role_code,
     q4_role,
     q4_role_other,
+    q5_prevalence_code,
     q5_prevalence,
+    q6_conditions_codes,
     q6_conditions,
     q6_other,
+    q7_specialised_codes,
     q7_specialised,
+    q8_groups_codes,
     q8_groups,
     q8_other,
+    q9_points_codes,
     q9_points,
     q9_other,
     q10_1,
@@ -379,19 +472,24 @@ function formatSubmissionsRow(payload) {
     q10_4,
     q10_5,
     q10_6,
+    q11_approaches_codes,
     q11_approaches,
     q11_other,
+    q12_tools_codes,
     q12_tools,
     q12_other,
     q13_1,
     q13_2,
     q13_3,
+    q14_adequacy_code,
     q14_adequacy,
+    q15_pathway_code,
     q15_pathway,
+    q16_feedback_code,
     q16_feedback,
+    q17_destinations_codes,
     q17_destinations,
     q17_other,
-    q18_primary,
     q19_1,
     q19_2,
     q19_3,
@@ -530,8 +628,6 @@ function buildLongAnswerRows(payload) {
     });
   }
 
-  addRow('Section 3', 'Q18', 'q18_primary_destination', 'Primary Mental Health Referral Destination', 'single', ans.q18_primary_destination, formatSingleLabel(ans.q18_primary_destination), '', '', '', '', '');
-
   // Section 4: Recommendations
   addRow('Section 4', 'Q19.1', 'q19_rec1', 'Key Recommendation 1', 'text', 'rec1', ans.q19_rec1, '', '', '', '', '');
   addRow('Section 4', 'Q19.2', 'q19_rec2', 'Key Recommendation 2', 'text', 'rec2', ans.q19_rec2, '', '', '', '', '');
@@ -615,7 +711,7 @@ function updateBannerSummary(subSheet, indexSheet) {
     'FORM VERSION: 1.0.0 | ' +
     'LAST SYNC: ' + syncDate + ' IST';
 
-  subSheet.getRange('A1:AR1').setValue(bannerText);
+  subSheet.getRange('A1:BE1').setValue(bannerText);
 }
 
 /**
@@ -624,7 +720,7 @@ function updateBannerSummary(subSheet, indexSheet) {
 function initializeReportingWorkbook() {
   const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
 
-  // Column Header Definitions with Section Color Band Groupings
+  // Column Header Definitions with Section Color Band Groupings (57 Total Columns)
   const headerCols = [
     // Column 1: Submission ID (Horizontal, Solid Anchor) -> COLOR_METADATA
     { label: '1\nSubmission ID', bg: COLOR_METADATA, width: 160 },
@@ -636,52 +732,66 @@ function initializeReportingWorkbook() {
     { label: '5\nClient Submitted At', bg: COLOR_METADATA, width: 130 },
     { label: '6\nServer Accepted At', bg: COLOR_METADATA, width: 130 },
 
-    // Section 1: Facility Profile (Cols 7-11) -> COLOR_SECTION_1
-    { label: '7\nState / UT', bg: COLOR_SECTION_1, width: 120 },
-    { label: '8\nDistrict', bg: COLOR_SECTION_1, width: 130 },
-    { label: '9\nName of ART Centre', bg: COLOR_SECTION_1, width: 220 },
-    { label: '10\nRole / Designation', bg: COLOR_SECTION_1, width: 130 },
-    { label: '11\nRole (Other Specified)', bg: COLOR_SECTION_1, width: 140 },
+    // Section 1: Facility Profile (Cols 7-15) -> COLOR_SECTION_1
+    { label: '7\nState Code', bg: COLOR_SECTION_1, width: 100 },
+    { label: '8\nState / UT', bg: COLOR_SECTION_1, width: 140 },
+    { label: '9\nDistrict Code', bg: COLOR_SECTION_1, width: 120 },
+    { label: '10\nDistrict', bg: COLOR_SECTION_1, width: 140 },
+    { label: '11\nART Centre Code', bg: COLOR_SECTION_1, width: 130 },
+    { label: '12\nName of ART Centre', bg: COLOR_SECTION_1, width: 230 },
+    { label: '13\nRole Code', bg: COLOR_SECTION_1, width: 100 },
+    { label: '14\nRole / Designation', bg: COLOR_SECTION_1, width: 140 },
+    { label: '15\nRole (Other Specified)', bg: COLOR_SECTION_1, width: 140 },
 
-    // Section 2: Mental Health Needs (Cols 12-25) -> COLOR_SECTION_2
-    { label: '12\nQ5: Prevalence', bg: COLOR_SECTION_2, width: 130 },
-    { label: '13\nQ6: Common Conditions', bg: COLOR_SECTION_2, width: 200 },
-    { label: '14\nQ6: Other Conditions', bg: COLOR_SECTION_2, width: 140 },
-    { label: '15\nQ7: Specialised Support', bg: COLOR_SECTION_2, width: 180 },
-    { label: '16\nQ8: Vulnerable Groups', bg: COLOR_SECTION_2, width: 200 },
-    { label: '17\nQ8: Other Groups', bg: COLOR_SECTION_2, width: 140 },
-    { label: '18\nQ9: Care Journey Points', bg: COLOR_SECTION_2, width: 200 },
-    { label: '19\nQ9: Other Points', bg: COLOR_SECTION_2, width: 140 },
-    { label: '20\nQ10.1: Adherence Impact', bg: COLOR_SECTION_2, width: 130 },
-    { label: '21\nQ10.2: Retention Impact', bg: COLOR_SECTION_2, width: 130 },
-    { label: '22\nQ10.3: Initiation Impact', bg: COLOR_SECTION_2, width: 130 },
-    { label: '23\nQ10.4: Attendance Impact', bg: COLOR_SECTION_2, width: 130 },
-    { label: '24\nQ10.5: Viral Suppression Impact', bg: COLOR_SECTION_2, width: 140 },
-    { label: '25\nQ10.6: Quality of Life Impact', bg: COLOR_SECTION_2, width: 140 },
+    // Section 2: Mental Health Needs (Cols 16-34) -> COLOR_SECTION_2
+    { label: '16\nQ5: Prevalence Code', bg: COLOR_SECTION_2, width: 110 },
+    { label: '17\nQ5: Prevalence', bg: COLOR_SECTION_2, width: 140 },
+    { label: '18\nQ6: Conditions Codes', bg: COLOR_SECTION_2, width: 150 },
+    { label: '19\nQ6: Common Conditions', bg: COLOR_SECTION_2, width: 210 },
+    { label: '20\nQ6: Other Conditions', bg: COLOR_SECTION_2, width: 140 },
+    { label: '21\nQ7: Specialised Codes', bg: COLOR_SECTION_2, width: 140 },
+    { label: '22\nQ7: Specialised Support', bg: COLOR_SECTION_2, width: 190 },
+    { label: '23\nQ8: Vulnerable Codes', bg: COLOR_SECTION_2, width: 140 },
+    { label: '24\nQ8: Vulnerable Groups', bg: COLOR_SECTION_2, width: 200 },
+    { label: '25\nQ8: Other Groups', bg: COLOR_SECTION_2, width: 140 },
+    { label: '26\nQ9: Care Journey Codes', bg: COLOR_SECTION_2, width: 140 },
+    { label: '27\nQ9: Care Journey Points', bg: COLOR_SECTION_2, width: 200 },
+    { label: '28\nQ9: Other Points', bg: COLOR_SECTION_2, width: 140 },
+    { label: '29\nQ10.1: Adherence Impact', bg: COLOR_SECTION_2, width: 130 },
+    { label: '30\nQ10.2: Retention Impact', bg: COLOR_SECTION_2, width: 130 },
+    { label: '31\nQ10.3: Initiation Impact', bg: COLOR_SECTION_2, width: 130 },
+    { label: '32\nQ10.4: Attendance Impact', bg: COLOR_SECTION_2, width: 130 },
+    { label: '33\nQ10.5: Viral Suppression Impact', bg: COLOR_SECTION_2, width: 140 },
+    { label: '34\nQ10.6: Quality of Life Impact', bg: COLOR_SECTION_2, width: 140 },
 
-    // Section 3: Integration & Services (Cols 26-38) -> COLOR_SECTION_3
-    { label: '26\nQ11: Identification Approaches', bg: COLOR_SECTION_3, width: 200 },
-    { label: '27\nQ11: Other Approaches', bg: COLOR_SECTION_3, width: 140 },
-    { label: '28\nQ12: Screening Tools Used', bg: COLOR_SECTION_3, width: 170 },
-    { label: '29\nQ12: Other Tools', bg: COLOR_SECTION_3, width: 130 },
-    { label: '30\nQ13.1: Confidence (Symptoms)', bg: COLOR_SECTION_3, width: 140 },
-    { label: '31\nQ13.2: Confidence (Suicide Risk)', bg: COLOR_SECTION_3, width: 140 },
-    { label: '32\nQ13.3: Confidence (Triaging)', bg: COLOR_SECTION_3, width: 140 },
-    { label: '33\nQ14: Service Adequacy', bg: COLOR_SECTION_3, width: 130 },
-    { label: '34\nQ15: Referral Pathway', bg: COLOR_SECTION_3, width: 160 },
-    { label: '35\nQ16: Feedback Frequency', bg: COLOR_SECTION_3, width: 140 },
-    { label: '36\nQ17: Referral Destinations', bg: COLOR_SECTION_3, width: 200 },
-    { label: '37\nQ17: Other Destinations', bg: COLOR_SECTION_3, width: 140 },
-    { label: '38\nQ18: Primary Destination', bg: COLOR_SECTION_3, width: 170 },
+    // Section 3: Integration & Services (Cols 35-52) -> COLOR_SECTION_3
+    { label: '35\nQ11: Approaches Codes', bg: COLOR_SECTION_3, width: 140 },
+    { label: '36\nQ11: Identification Approaches', bg: COLOR_SECTION_3, width: 200 },
+    { label: '37\nQ11: Other Approaches', bg: COLOR_SECTION_3, width: 140 },
+    { label: '38\nQ12: Screening Tools Codes', bg: COLOR_SECTION_3, width: 140 },
+    { label: '39\nQ12: Screening Tools Used', bg: COLOR_SECTION_3, width: 170 },
+    { label: '40\nQ12: Other Tools', bg: COLOR_SECTION_3, width: 130 },
+    { label: '41\nQ13.1: Confidence (Symptoms)', bg: COLOR_SECTION_3, width: 140 },
+    { label: '42\nQ13.2: Confidence (Suicide Risk)', bg: COLOR_SECTION_3, width: 140 },
+    { label: '43\nQ13.3: Confidence (Triaging)', bg: COLOR_SECTION_3, width: 140 },
+    { label: '44\nQ14: Service Adequacy Code', bg: COLOR_SECTION_3, width: 120 },
+    { label: '45\nQ14: Service Adequacy', bg: COLOR_SECTION_3, width: 140 },
+    { label: '46\nQ15: Referral Pathway Code', bg: COLOR_SECTION_3, width: 130 },
+    { label: '47\nQ15: Referral Pathway', bg: COLOR_SECTION_3, width: 170 },
+    { label: '48\nQ16: Feedback Frequency Code', bg: COLOR_SECTION_3, width: 130 },
+    { label: '49\nQ16: Feedback Frequency', bg: COLOR_SECTION_3, width: 140 },
+    { label: '50\nQ17: Destinations Codes', bg: COLOR_SECTION_3, width: 140 },
+    { label: '51\nQ17: Referral Destinations', bg: COLOR_SECTION_3, width: 200 },
+    { label: '52\nQ17: Other Destinations', bg: COLOR_SECTION_3, width: 140 },
 
-    // Section 4: Recommendations (Cols 39-41) -> COLOR_SECTION_4
-    { label: '39\nQ19.1: Recommendation 1', bg: COLOR_SECTION_4, width: 220 },
-    { label: '40\nQ19.2: Recommendation 2', bg: COLOR_SECTION_4, width: 220 },
-    { label: '41\nQ19.3: Recommendation 3', bg: COLOR_SECTION_4, width: 220 },
+    // Section 4: Recommendations (Cols 53-55) -> COLOR_SECTION_4
+    { label: '53\nQ18.1: Recommendation 1', bg: COLOR_SECTION_4, width: 220 },
+    { label: '54\nQ18.2: Recommendation 2', bg: COLOR_SECTION_4, width: 220 },
+    { label: '55\nQ18.3: Recommendation 3', bg: COLOR_SECTION_4, width: 220 },
 
-    // Audit & Revision (Cols 42-43) -> COLOR_AUDIT
-    { label: '42\nEdit Reason', bg: COLOR_AUDIT, width: 180 },
-    { label: '43\nLast Synced Timestamp', bg: COLOR_AUDIT, width: 140 }
+    // Audit & Revision (Cols 56-57) -> COLOR_AUDIT
+    { label: '56\nEdit Reason', bg: COLOR_AUDIT, width: 180 },
+    { label: '57\nLast Synced Timestamp', bg: COLOR_AUDIT, width: 140 }
   ];
 
   const totalCols = headerCols.length;
@@ -1042,10 +1152,26 @@ function executeLiveStagingFlow(submissionId) {
       q15_referral_pathways: 'formal_documented_pathway',
       q16_feedback_frequency: 'sometimes_received',
       q17_referral_destinations: ['dmhp_services'],
-      q18_primary_destination: 'dmhp_services',
       q19_rec1: 'Staging Rec 1: Clinical screening protocol at triage',
       q19_rec2: 'Staging Rec 2: Continuous training on suicide triage',
       q19_rec3: 'Staging Rec 3: Strengthen bi-directional feedback'
+    },
+    answerLabels: {
+      q1_state: 'Maharashtra',
+      q2_district: 'Mumbai',
+      q3_art_centre: 'KEM Hospital ART Centre, Parel',
+      q4_role: 'Doctor (SMO/MO)',
+      q5_prevalence: 'Moderately common (41–60%)',
+      q6_conditions: ['Depression', 'Anxiety or panic disorders'],
+      q7_specialised_support: ['Depression'],
+      q8_vulnerable_groups: ['Adolescents and young adults (10–24 years)'],
+      q9_care_journey_points: ['At ART initiation / early treatment phase (first 6 months)'],
+      q11_identification_approaches: ['Routine clinical enquiry by a doctor'],
+      q12_screening_tools: ['PHQ-2', 'PHQ-9'],
+      q14_service_adequacy: 'Adequate — generally meets the needs of patients',
+      q15_referral_pathways: 'Formal documented referral pathway exists',
+      q16_feedback_frequency: 'Sometimes received',
+      q17_referral_destinations: ['District Mental Health Programme (DMHP) services']
     },
     otherSpecifyValues: {}
   };
@@ -1058,12 +1184,12 @@ function executeLiveStagingFlow(submissionId) {
     revisionNumber: 2,
     formVersion: '1.0.0',
     submittedAt: submittedAt,
-    editReason: 'Corrected primary mental health referral destination to Tele-MANAS after counsellor logbook verification',
+    editReason: 'Corrected recommendations after clinical review',
     workerAttempt: 1,
     answers: Object.assign({}, payloadRev1.answers, {
-      q18_primary_destination: 'tele_mental_health_service',
       q19_rec1: 'Staging Rec 1 (Amended): Dedicated Tele-MANAS linkage at pharmacy'
     }),
+    answerLabels: Object.assign({}, payloadRev1.answerLabels),
     otherSpecifyValues: {}
   };
   const res2 = doPost({ postData: { contents: JSON.stringify(payloadRev2) } });
@@ -1100,12 +1226,16 @@ function generateLiveVerificationReport(ss, targetSubId) {
           submissionId: data[r][0],
           revisionNumber: data[r][1],
           syncStatus: data[r][3],
-          state: data[r][6],
-          district: data[r][7],
-          artCentre: data[r][8],
-          q18PrimaryDestination: data[r][37],
-          editReason: data[r][41],
-          lastSyncedAt: data[r][42]
+          stateCode: data[r][6],
+          state: data[r][7],
+          districtCode: data[r][8],
+          district: data[r][9],
+          artCentreCode: data[r][10],
+          artCentre: data[r][11],
+          roleCode: data[r][12],
+          role: data[r][13],
+          editReason: data[r][55],
+          lastSyncedAt: data[r][56]
         });
       }
     }
@@ -1115,7 +1245,6 @@ function generateLiveVerificationReport(ss, targetSubId) {
       matchingRowsCount: matchingRows.length,
       hasExactOneRow: matchingRows.length === 1,
       latestRevision: matchingRows.length > 0 ? matchingRows[0].revisionNumber : null,
-      isTeleManasPresent: matchingRows.length > 0 && String(matchingRows[0].q18PrimaryDestination).includes('Tele-MANAS'),
       rows: matchingRows,
       frozenRows: subSheet.getFrozenRows()
     };
@@ -1168,13 +1297,11 @@ function generateLiveVerificationReport(ss, targetSubId) {
         });
       }
     }
-    const q18Ans = matchingAnswers.find(function(a) { return a.questionId === 'q18_primary_destination'; });
     report.tabs.ARTC_Answers_Long = {
       tabExists: true,
       totalDataRows: Math.max(0, data.length - 2),
       matchingAnswersCount: matchingAnswers.length,
-      hasCurrentRevisionOnly: matchingAnswers.every(function(a) { return Number(a.revisionNumber) === 2; }),
-      isTeleManasAnswerPresent: q18Ans ? (q18Ans.answerCode === 'tele_mental_health_service' || String(q18Ans.answerLabel).includes('Tele-MANAS')) : false
+      hasCurrentRevisionOnly: matchingAnswers.every(function(a) { return Number(a.revisionNumber) === (matchingRows.length > 0 ? matchingRows[0].revisionNumber : 2); }),
     };
   } else {
     report.tabs.ARTC_Answers_Long = { tabExists: false };
@@ -1775,25 +1902,16 @@ function generateDeploymentEmailHtml(recipientName) {
                 The application supports offline data entry, automatic saving, secure synchronisation, and resuming incomplete forms when connectivity is restored.
               </p>
 
-              <!-- Feature Highlights Green Banner -->
-              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:24px;background-color:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">
-                <tr>
-                  <td style="padding:10px 14px;font-size:12px;font-weight:bold;color:#166534;line-height:1.5;">
-                    &#9989; Offline Form Completion &nbsp;|&nbsp; &#9989; Automatic Draft Saving &nbsp;|&nbsp; &#9989; Secure Synchronization &nbsp;|&nbsp; &#9989; Resume Incomplete Submissions
-                  </td>
-                </tr>
-              </table>
-
               <!-- Two Prominent CTA Buttons -->
               <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:24px;">
                 <tr>
                   <td style="padding-bottom:12px;">
-                    <!-- Button 1: Open Application -->
+                    <!-- Button 1: View Google Sheet -->
                     <table border="0" cellpadding="0" cellspacing="0" style="display:inline-block;margin-right:12px;margin-bottom:8px;">
                       <tr>
                         <td align="center" style="border-radius:6px;background-color:#0f766e;">
-                          <a href="https://online-survey-of-mental-health-need.vercel.app" target="_blank" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:6px;">
-                            Open Application &rarr;
+                          <a href="https://docs.google.com/spreadsheets/d/1SRf2kRKmQoQbE0MiTdV-p1JMevxCg15of5_2_3mdas4/edit?gid=1307574629#gid=1307574629" target="_blank" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:6px;">
+                            View Google Sheet &rarr;
                           </a>
                         </td>
                       </tr>
@@ -1901,7 +2019,7 @@ We are pleased to share the Alliance Field Forms application for completing the 
 The application supports offline data entry, automatic saving, secure synchronisation, and resuming incomplete forms when connectivity is restored.
 
 Direct Links:
-- Open Application: https://online-survey-of-mental-health-need.vercel.app
+- View Google Sheet: https://docs.google.com/spreadsheets/d/1SRf2kRKmQoQbE0MiTdV-p1JMevxCg15of5_2_3mdas4/edit?gid=1307574629#gid=1307574629
 - Install Application: https://online-survey-of-mental-health-need.vercel.app/install
 
 Installation instructions:

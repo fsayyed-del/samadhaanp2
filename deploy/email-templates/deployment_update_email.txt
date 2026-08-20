@@ -7,7 +7,7 @@ We are pleased to share the Alliance Field Forms application for completing the 
 The application supports offline data entry, automatic saving, secure synchronisation, and resuming incomplete forms when connectivity is restored.
 
 Direct Links:
-- Open Application: https://online-survey-of-mental-health-need.vercel.app
+- View Google Sheet: https://docs.google.com/spreadsheets/d/1SRf2kRKmQoQbE0MiTdV-p1JMevxCg15of5_2_3mdas4/edit?gid=1307574629#gid=1307574629
 - Install Application: https://online-survey-of-mental-health-need.vercel.app/install
 
 Installation instructions:
@@ -15,7 +15,7 @@ Installation instructions:
 - Desktop Chrome/Edge: Select the install icon in the browser address bar.
 - iPhone/iPad: Open the link in Safari, tap Share, then select "Add to Home Screen".
 
-Please use the "Open Application" button if you only want to access the form without installing it.
+Please use the View Google Sheet button to inspect submitted records, and Install Application to deploy the PWA.
 
 Regards,
 Farid Sayyed | State Programme Manager

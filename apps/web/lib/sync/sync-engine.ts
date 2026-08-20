@@ -1,8 +1,8 @@
 import { db } from '../db/database';
 import { checkApiReachability, getApiBaseUrl } from './reachability';
 import { calculateBackoffWithJitter } from './backoff';
+import { LookupService } from '../lookups/lookup-service';
 import type { SubmissionQueueItem } from '@aff/form-schema';
-import type { SubmissionResponse } from '@aff/contracts';
 
 export class ClientSyncEngine {
   private static isSyncing = false;
@@ -58,7 +58,7 @@ export class ClientSyncEngine {
   }
 
   /**
-   * Synchronize an individual queue item with idempotency protection.
+   * Synchronize an individual queue item with idempotency and dual-status tracking.
    */
   static async syncSingleItem(item: SubmissionQueueItem): Promise<boolean> {
     const now = new Date().toISOString();
@@ -66,11 +66,18 @@ export class ClientSyncEngine {
     // Mark as syncing in local database
     await db.submissionQueue.update(item.localId, {
       status: 'syncing',
+      serverStatus: 'syncing',
+      sheetsStatus: 'exporting',
       lastAttemptAt: now,
       updatedAt: now,
     });
 
     try {
+      // Resolve exact verbatim human-readable option labels
+      const answerLabels =
+        item.answerLabels ||
+        LookupService.resolveAnswerLabels(item.payload, item.otherSpecifyValues);
+
       const payload = {
         submissionId: item.submissionId,
         idempotencyKey: item.idempotencyKey,
@@ -78,6 +85,7 @@ export class ClientSyncEngine {
         formVersion: item.formVersion,
         lookupDatasetVersion: item.lookupDatasetVersion,
         answers: item.payload,
+        answerLabels,
         otherSpecifyValues: item.otherSpecifyValues || {},
         clientSubmittedAt: item.createdAt,
         revisionNumber: item.revisionNumber || 1,
@@ -95,9 +103,10 @@ export class ClientSyncEngine {
       // 1. Try external API if configured
       if (apiBase && apiBase !== '') {
         try {
-          const endpoint = item.revisionNumber && item.revisionNumber > 1
-            ? `${apiBase}/v1/submissions/${item.submissionId}/revisions`
-            : `${apiBase}/v1/submissions`;
+          const endpoint =
+            item.revisionNumber && item.revisionNumber > 1
+              ? `${apiBase}/v1/submissions/${item.submissionId}/revisions`
+              : `${apiBase}/v1/submissions`;
           res = await fetch(endpoint, {
             method: item.revisionNumber && item.revisionNumber > 1 ? 'PUT' : 'POST',
             headers: {
@@ -134,12 +143,20 @@ export class ClientSyncEngine {
         throw new Error('Unable to establish network connection with server.');
       }
 
-      const data = (await res.json().catch(() => ({}))) as Partial<SubmissionResponse>;
+      const data = (await res.json().catch(() => ({}))) as any;
 
       if (res.ok) {
+        const serverStatus = data.serverStatus || 'synced';
+        const sheetsStatus = data.sheetsStatus || 'exported';
+        const sheetRow = data.sheetRow;
+
         // Successful acceptance or idempotent replay
         await db.submissionQueue.update(item.localId, {
           status: 'synced',
+          serverStatus,
+          sheetsStatus,
+          sheetRow,
+          lastSheetsError: data.sheetsError,
           serverAcceptedAt: data.canonicalAcceptedAt || now,
           updatedAt: new Date().toISOString(),
           lastErrorCode: undefined,
@@ -153,8 +170,8 @@ export class ClientSyncEngine {
           status: 'synced',
           message:
             item.revisionNumber && item.revisionNumber > 1
-              ? `Synced amendment (Revision ${item.revisionNumber}) successfully to canonical database`
-              : 'Synced successfully to canonical PostgreSQL database',
+              ? `Synced Revision ${item.revisionNumber} — Server: ${serverStatus}, Sheets: ${sheetsStatus}${sheetRow ? ` (Row ${sheetRow})` : ''}`
+              : `Synced Submission — Server: ${serverStatus}, Sheets: ${sheetsStatus}${sheetRow ? ` (Row ${sheetRow})` : ''}`,
         });
 
         return true;

@@ -37,7 +37,6 @@ export interface FlatSubmissionRow {
   q16FeedbackFrequency: string;
   q17ReferralDestinations: string;
   q17ReferralDestinationsOther?: string;
-  q18PrimaryDestination: string;
   q19Recommendation1: string;
   q19Recommendation2: string;
   q19Recommendation3: string;
@@ -115,7 +114,6 @@ export class SubmissionReportingMapper {
         ? a['q17_referral_destinations'].join(', ')
         : '',
       q17ReferralDestinationsOther: others['q17_referral_destinations'],
-      q18PrimaryDestination: String(a['q18_primary_destination'] || ''),
       q19Recommendation1: String(a['q19_rec1'] || ''),
       q19Recommendation2: String(a['q19_rec2'] || ''),
       q19Recommendation3: String(a['q19_rec3'] || ''),

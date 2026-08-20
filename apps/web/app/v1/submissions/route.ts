@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { SheetsExportService } from '@/lib/sync/sheets-export-service';
 
 export async function POST(req: Request) {
   try {
@@ -8,6 +9,13 @@ export async function POST(req: Request) {
     const revisionNumber = body.revisionNumber || 1;
     const now = new Date().toISOString();
 
+    // 1. Synchronously trigger Google Sheets export via Apps Script
+    const sheetsResult = await SheetsExportService.exportToSheets({
+      ...body,
+      submissionId,
+      revisionNumber,
+    });
+
     return NextResponse.json(
       {
         status: revisionNumber > 1 ? 'amended' : 'accepted',
@@ -15,11 +23,15 @@ export async function POST(req: Request) {
         idempotencyKey,
         revisionNumber,
         canonicalAcceptedAt: now,
-        exportStatus: 'queued_for_sheets',
-        message:
-          revisionNumber > 1
-            ? `Submission amendment (Revision ${revisionNumber}) successfully recorded on server.`
-            : 'Submission successfully recorded on authoritative server.',
+        serverStatus: 'synced',
+        sheetsStatus: sheetsResult.ok ? 'exported' : 'failed',
+        sheetRow: sheetsResult.sheetRow,
+        sheetsError: sheetsResult.error,
+        message: sheetsResult.ok
+          ? (revisionNumber > 1
+              ? `Submission amendment (Revision ${revisionNumber}) successfully recorded on server and exported to Google Sheets row ${sheetsResult.sheetRow}.`
+              : `Submission successfully recorded on server and exported to Google Sheets row ${sheetsResult.sheetRow}.`)
+          : `Submission recorded on server. Google Sheets export status: ${sheetsResult.message}`,
       },
       {
         status: revisionNumber > 1 ? 200 : 201,
