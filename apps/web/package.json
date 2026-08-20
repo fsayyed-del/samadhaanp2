@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build && (mkdir -p ../api/apps/web && cp -r .next ../api/apps/web/.next || true) && (mkdir -p ../api/node_modules && cp -r ../../node_modules/.bun ../api/node_modules/.bun || true)",
+    "build": "next build && (mkdir -p ../api/apps/web && cp -r .next ../api/apps/web/.next || true) && (mkdir -p ../api/apps/web/node_modules && cp -r ../../node_modules/* ../api/apps/web/node_modules/ || true) && (mkdir -p ../api/node_modules && cp -r ../../node_modules/* ../api/node_modules/ || true)",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
