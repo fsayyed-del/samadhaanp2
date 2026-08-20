@@ -7,22 +7,6 @@ import { OfflineBanner } from './OfflineBanner';
 import { AuthProvider, useAuth } from '../lib/auth/auth-context';
 import { cn } from '@aff/ui';
 
-function PreviewModeBanner() {
-  const isPreview =
-    process.env.NEXT_PUBLIC_APP_ENV === 'preview' ||
-    !process.env.NEXT_PUBLIC_API_BASE_URL ||
-    process.env.NEXT_PUBLIC_API_BASE_URL === '';
-
-  if (!isPreview) return null;
-
-  return (
-    <aside aria-label="Environment Notice" className="bg-[hsl(38,92%,50%)] text-[hsl(220,15%,15%)] px-4 py-1.5 text-center text-xs font-semibold flex items-center justify-center gap-2 border-b border-[hsl(38,80%,40%)]">
-      <span className="inline-block w-2 h-2 rounded-full bg-[hsl(220,15%,15%)] animate-pulse" />
-      <span>Preview mode — submissions are not sent to the server.</span>
-    </aside>
-  );
-}
-
 function NavigationHeader() {
   const pathname = usePathname();
   const { user, setDevRole } = useAuth();
@@ -100,7 +84,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
       <div className="min-h-screen bg-[hsl(40,20%,98%)] text-[hsl(220,15%,15%)] flex flex-col font-sans antialiased selection:bg-[hsl(210,80%,45%)]/20">
-        <PreviewModeBanner />
         <OfflineBanner />
         <NavigationHeader />
 
