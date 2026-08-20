@@ -1,0 +1,27 @@
+Subject: Alliance Field Forms Application – Access and Installation
+
+Dear [Name],
+
+We are pleased to share the Alliance Field Forms application for completing the national ART Centre mental-health needs survey.
+
+The application supports offline data entry, automatic saving, secure synchronisation, and resuming incomplete forms when connectivity is restored.
+
+Direct Links:
+- Open Application: https://online-survey-of-mental-health-need.vercel.app
+- Install Application: https://online-survey-of-mental-health-need.vercel.app/install
+
+Installation instructions:
+- Android/Chrome: Open "Install Application" and select "Install app".
+- Desktop Chrome/Edge: Select the install icon in the browser address bar.
+- iPhone/iPad: Open the link in Safari, tap Share, then select "Add to Home Screen".
+
+Please use the "Open Application" button if you only want to access the form without installing it.
+
+Regards,
+Farid Sayyed | State Programme Manager
+fsayyed@allianceindia.org
+T +91-11-4536-7700 (direct) | M +91-90-0461-1981
+
+India HIV/AIDS Alliance
+6 Community Centre, Zamrudpur, Kailash Colony Extension, New Delhi 110048
+T +91-11-4536-7700

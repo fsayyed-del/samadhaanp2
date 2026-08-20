@@ -1340,6 +1340,460 @@ function onOpen() {
     .createMenu('Alliance Field Forms')
     .addItem('📊 Initialize / Apply Register Theme', 'initializeReportingWorkbook')
     .addItem('⚡ Install Automatic Sync Trigger', 'installAutoSyncTrigger')
+    .addItem('📧 Send / Compose Deployment Email', 'showEmailComposerDialog')
     .addItem('🧪 Run Staging Integration Test', 'runStagingIntegrationTest')
     .addToUi();
 }
+
+/**
+ * Open modal dialog in Google Sheets to compose, preview, and send the deployment email.
+ */
+function showEmailComposerDialog() {
+  const htmlContent = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <base target="_top">
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+        <style>
+          * { box-sizing: border-box; margin: 0; padding: 0; }
+          body {
+            font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+            background: #F8FAFC;
+            color: #1E293B;
+            padding: 18px;
+            font-size: 13px;
+          }
+          .card {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            margin-bottom: 14px;
+          }
+          .form-group {
+            margin-bottom: 12px;
+          }
+          label {
+            display: block;
+            font-weight: 700;
+            margin-bottom: 4px;
+            color: #0F172A;
+            font-size: 12px;
+          }
+          input, textarea {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1px solid #CBD5E1;
+            border-radius: 8px;
+            font-size: 13px;
+            outline: none;
+            transition: all 0.15s ease;
+            font-family: inherit;
+          }
+          input:focus, textarea:focus {
+            border-color: #0284C7;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+          }
+          .btn-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px;
+          }
+          .btn {
+            flex: 1;
+            padding: 11px 16px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+          }
+          .btn-primary {
+            background: #0F766E;
+            color: #FFFFFF;
+          }
+          .btn-primary:hover { background: #115E59; }
+          .btn-secondary {
+            background: #F1F5F9;
+            color: #334155;
+            border: 1px solid #CBD5E1;
+          }
+          .btn-secondary:hover { background: #E2E8F0; }
+          .preview-box {
+            max-height: 240px;
+            overflow-y: auto;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+            padding: 12px;
+            background: #F8FAFC;
+            font-size: 12px;
+            line-height: 1.5;
+          }
+          .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #E0F2FE;
+            color: #0369A1;
+            margin-bottom: 8px;
+          }
+          #status-msg {
+            margin-top: 10px;
+            font-weight: 600;
+            font-size: 12px;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <span class="badge">Alliance India Deployment Communications</span>
+          <h2 style="font-size: 16px; font-weight: 800; color: #0F172A; margin-bottom: 4px;">
+            Alliance Field Forms — Deployment Email
+          </h2>
+          <p style="font-size: 12px; color: #64748B; margin-bottom: 14px;">
+            Send official access and PWA installation instructions with direct CTA buttons to survey enumerators.
+          </p>
+
+          <div class="form-group">
+            <label for="recipients">Recipient Emails (Comma or Newline separated) *</label>
+            <textarea id="recipients" rows="2" placeholder="e.g. enumerator1@example.com, doctor2@example.com"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="salutationName">Recipient Name / Salutation</label>
+            <input type="text" id="salutationName" value="Colleagues" placeholder="e.g. Dr. Sharma or Colleagues" />
+          </div>
+
+          <div class="form-group">
+            <label>Subject</label>
+            <input type="text" id="emailSubject" value="Alliance Field Forms Application – Access and Installation" readonly style="background: #F1F5F9;" />
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btn-send" onclick="handleSendEmail()">
+              <span>✉️ Send Email Now</span>
+            </button>
+            <button class="btn btn-secondary" onclick="handleCopyHtml()">
+              <span>📋 Copy HTML</span>
+            </button>
+          </div>
+
+          <div id="status-msg"></div>
+        </div>
+
+        <script>
+          function handleSendEmail() {
+            const recipients = document.getElementById('recipients').value.trim();
+            const name = document.getElementById('salutationName').value.trim() || 'Colleagues';
+            const statusEl = document.getElementById('status-msg');
+            const sendBtn = document.getElementById('btn-send');
+
+            if (!recipients) {
+              statusEl.style.color = '#DC2626';
+              statusEl.innerText = 'Please enter at least one recipient email address.';
+              return;
+            }
+
+            statusEl.style.color = '#0284C7';
+            statusEl.innerText = 'Sending email to recipients...';
+            sendBtn.disabled = true;
+
+            google.script.run
+              .withSuccessHandler(function(res) {
+                sendBtn.disabled = false;
+                if (res.ok) {
+                  statusEl.style.color = '#16A34A';
+                  statusEl.innerText = '✅ ' + res.message;
+                  document.getElementById('recipients').value = '';
+                } else {
+                  statusEl.style.color = '#DC2626';
+                  statusEl.innerText = '❌ ' + res.message;
+                }
+              })
+              .withFailureHandler(function(err) {
+                sendBtn.disabled = false;
+                statusEl.style.color = '#DC2626';
+                statusEl.innerText = '❌ Error: ' + err.message;
+              })
+              .sendDeploymentEmail(recipients, name);
+          }
+
+          function handleCopyHtml() {
+            const name = document.getElementById('salutationName').value.trim() || 'Colleagues';
+            const statusEl = document.getElementById('status-msg');
+
+            google.script.run
+              .withSuccessHandler(function(htmlString) {
+                navigator.clipboard.writeText(htmlString).then(function() {
+                  statusEl.style.color = '#16A34A';
+                  statusEl.innerText = '✅ Full HTML email copied to clipboard!';
+                }).catch(function() {
+                  statusEl.style.color = '#0284C7';
+                  statusEl.innerText = 'HTML generated successfully.';
+                });
+              })
+              .generateDeploymentEmailHtml(name);
+          }
+        </script>
+      </body>
+    </html>
+  `;
+
+  const htmlOutput = HtmlService.createHtmlOutput(htmlContent)
+    .setWidth(580)
+    .setHeight(490)
+    .setTitle('📧 Compose & Send Deployment Email');
+
+  SpreadsheetApp.getUi().showModalDialog(htmlOutput, '📧 Alliance Field Forms — Deployment Email');
+}
+
+/**
+ * Server-side function to send the deployment update email.
+ */
+function sendDeploymentEmail(recipientsInput, recipientName) {
+  try {
+    const rawList = recipientsInput.split(/[\n,;]+/);
+    const validEmails = [];
+    for (let i = 0; i < rawList.length; i++) {
+      const email = rawList[i].trim();
+      if (email && email.indexOf('@') !== -1) {
+        validEmails.push(email);
+      }
+    }
+
+    if (validEmails.length === 0) {
+      return { ok: false, message: 'No valid email addresses provided.' };
+    }
+
+    const subject = 'Alliance Field Forms Application – Access and Installation';
+    const htmlBody = generateDeploymentEmailHtml(recipientName || 'Colleagues');
+    const plainBody = generateDeploymentEmailText(recipientName || 'Colleagues');
+
+    for (let i = 0; i < validEmails.length; i++) {
+      MailApp.sendEmail({
+        to: validEmails[i],
+        subject: subject,
+        body: plainBody,
+        htmlBody: htmlBody,
+        name: 'Farid Sayyed (Alliance India)'
+      });
+    }
+
+    return {
+      ok: true,
+      message: 'Successfully sent deployment email to ' + validEmails.length + ' recipient(s)!'
+    };
+  } catch (err) {
+    return { ok: false, message: err.toString() };
+  }
+}
+
+/**
+ * Generate full responsive table-based HTML email template.
+ */
+function generateDeploymentEmailHtml(recipientName) {
+  const name = recipientName || 'Colleagues';
+  return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alliance Field Forms Application – Access and Installation</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#f1f5f9;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <!-- Main Card -->
+        <table border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width:620px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">
+          
+          <!-- Top Header Banner (Light Sky Blue matching reference) -->
+          <tr>
+            <td style="background-color:#bae6fd;padding:22px 28px;border-bottom:1px solid #7dd3fc;">
+              <table border="0" cellpadding="0" cellspacing="0" width="100%">
+                <tr>
+                  <td>
+                    <h1 style="margin:0 0 4px 0;font-size:20px;font-weight:800;letter-spacing:0.5px;color:#0369a1;text-transform:uppercase;">
+                      Project Deployment Update
+                    </h1>
+                    <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:0.75px;color:#0284c7;text-transform:uppercase;">
+                      Alliance Field Forms — ART Centre Mental Health Assessment
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Email Content Body -->
+          <tr>
+            <td style="padding:28px 28px 20px 28px;">
+              <!-- Salutation -->
+              <p style="margin:0 0 16px 0;font-size:15px;line-height:1.6;font-weight:bold;color:#0f172a;">
+                Dear ${name},
+              </p>
+
+              <!-- Intro Paragraph -->
+              <p style="margin:0 0 16px 0;font-size:14px;line-height:1.6;color:#334155;">
+                We are pleased to share the <strong>Alliance Field Forms</strong> application for completing the national ART Centre mental-health needs survey.
+              </p>
+              <p style="margin:0 0 20px 0;font-size:14px;line-height:1.6;color:#334155;">
+                The application supports offline data entry, automatic saving, secure synchronisation, and resuming incomplete forms when connectivity is restored.
+              </p>
+
+              <!-- Feature Highlights Green Banner -->
+              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:24px;background-color:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">
+                <tr>
+                  <td style="padding:10px 14px;font-size:12px;font-weight:bold;color:#166534;line-height:1.5;">
+                    &#9989; Offline Form Completion &nbsp;|&nbsp; &#9989; Automatic Draft Saving &nbsp;|&nbsp; &#9989; Secure Synchronization &nbsp;|&nbsp; &#9989; Resume Incomplete Submissions
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Two Prominent CTA Buttons -->
+              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:24px;">
+                <tr>
+                  <td style="padding-bottom:12px;">
+                    <!-- Button 1: Open Application -->
+                    <table border="0" cellpadding="0" cellspacing="0" style="display:inline-block;margin-right:12px;margin-bottom:8px;">
+                      <tr>
+                        <td align="center" style="border-radius:6px;background-color:#0f766e;">
+                          <a href="https://online-survey-of-mental-health-need.vercel.app" target="_blank" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:6px;">
+                            Open Application &rarr;
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+
+                    <!-- Button 2: Install Application -->
+                    <table border="0" cellpadding="0" cellspacing="0" style="display:inline-block;margin-bottom:8px;">
+                      <tr>
+                        <td align="center" style="border-radius:6px;background-color:#f0b429;">
+                          <a href="https://online-survey-of-mental-health-need.vercel.app/install" target="_blank" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:bold;color:#1f2937;text-decoration:none;border-radius:6px;">
+                            Install Application &rarr;
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Installation Instructions Box -->
+              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-bottom:24px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+                <tr>
+                  <td style="padding:16px 18px;">
+                    <h4 style="margin:0 0 10px 0;font-size:13.5px;font-weight:bold;color:#1e293b;">
+                      &#128242; Installation Instructions by Device:
+                    </h4>
+                    <table border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size:12.5px;color:#334155;line-height:1.6;">
+                      <tr>
+                        <td style="padding-bottom:6px;">
+                          &bull; <strong>Android / Chrome:</strong> Open <a href="https://online-survey-of-mental-health-need.vercel.app/install" style="color:#0f766e;font-weight:bold;">Install Application</a> and select <strong>Install app</strong>.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="padding-bottom:6px;">
+                          &bull; <strong>Desktop Chrome / Edge:</strong> Select the <strong>install icon</strong> in the browser address bar.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          &bull; <strong>iPhone / iPad:</strong> Open the link in Safari, tap <strong>Share</strong>, then select <strong>Add to Home Screen</strong>.
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 20px 0;font-size:13px;line-height:1.5;color:#64748b;">
+                Please use the <strong>Open Application</strong> button if you only want to access the form without installing it.
+              </p>
+
+              <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;" />
+
+              <!-- Signature Block -->
+              <table border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size:13px;color:#334155;line-height:1.5;">
+                <tr>
+                  <td>
+                    <p style="margin:0 0 4px 0;font-size:13px;color:#64748b;">Regards,</p>
+                    <p style="margin:0 0 2px 0;font-size:14px;font-weight:bold;color:#0f172a;">
+                      Farid Sayyed <span style="font-size:12px;font-weight:normal;color:#64748b;font-style:italic;">| State Programme Manager</span>
+                    </p>
+                    <p style="margin:0 0 2px 0;">
+                      <a href="mailto:fsayyed@allianceindia.org" style="color:#0284c7;text-decoration:none;font-weight:bold;">fsayyed@allianceindia.org</a>
+                    </p>
+                    <p style="margin:0 0 2px 0;font-size:12px;color:#475569;">
+                      <strong>T</strong> +91-11-4536-7700 (direct) &nbsp;|&nbsp; <strong>M</strong> +91-90-0461-1981
+                    </p>
+                    <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;font-size:12px;color:#64748b;">
+                      <strong style="color:#0f172a;">India HIV/AIDS Alliance</strong><br />
+                      6 Community Centre, Zamrudpur, Kailash Colony Extension, New Delhi 110048<br />
+                      <strong>T</strong> +91-11-4536-7700
+                    </div>
+                  </td>
+                </tr>
+              </table>
+
+            </td>
+          </tr>
+
+          <!-- Footer Bar -->
+          <tr>
+            <td style="background-color:#f8fafc;padding:12px 28px;border-top:1px solid #e2e8f0;text-align:center;font-size:11px;color:#94a3b8;">
+              Alliance India &bull; ART Centre Mental Health Needs Assessment Platform &bull; PWA Version 1.0.0
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+/**
+ * Generate plain text fallback for email clients without HTML rendering.
+ */
+function generateDeploymentEmailText(recipientName) {
+  const name = recipientName || 'Colleagues';
+  return `Subject: Alliance Field Forms Application – Access and Installation
+
+Dear ${name},
+
+We are pleased to share the Alliance Field Forms application for completing the ART Centre mental-health needs survey.
+
+The application supports offline data entry, automatic saving, secure synchronisation, and resuming incomplete forms when connectivity is restored.
+
+Direct Links:
+- Open Application: https://online-survey-of-mental-health-need.vercel.app
+- Install Application: https://online-survey-of-mental-health-need.vercel.app/install
+
+Installation instructions:
+- Android/Chrome: Open "Install Application" and select "Install app".
+- Desktop Chrome/Edge: Select the install icon in the browser address bar.
+- iPhone/iPad: Open the link in Safari, tap Share, then select "Add to Home Screen".
+
+Please use the "Open Application" button if you only want to access the form without installing it.
+
+Regards,
+Farid Sayyed | State Programme Manager
+fsayyed@allianceindia.org
+T +91-11-4536-7700 (direct) | M +91-90-0461-1981
+
+India HIV/AIDS Alliance
+6 Community Centre, Zamrudpur, Kailash Colony Extension, New Delhi 110048
+T +91-11-4536-7700
+`;
+}
+
