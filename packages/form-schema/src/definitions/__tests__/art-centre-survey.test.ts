@@ -61,8 +61,8 @@ describe('Authoritative ART Centre Mental Health Survey — Verbatim Parity Suit
   it('T-002: Role Other requires text specification in otherSpecifyValues', () => {
     const roleQ = ArtCentreSurveyV1.sections[1]!.questions.find((q) => q.id === 'q4_role')!;
 
-    // Role doctor: valid without other text
-    expect(validateQuestion(roleQ, 'doctor', undefined)).toEqual([]);
+    // Role Doctor (SMO/MO): valid without other text
+    expect(validateQuestion(roleQ, 'smo_mo', undefined)).toEqual([]);
 
     // Role other without text specification: fails
     const invalidErrors = validateQuestion(roleQ, 'other', undefined);
@@ -215,7 +215,7 @@ describe('Authoritative ART Centre Mental Health Survey — Verbatim Parity Suit
       q1_state: 'state_mh',
       q2_district: 'dist_mumbai',
       q3_art_centre: 'KEM Hospital ART Centre, Parel',
-      q4_role: 'doctor',
+      q4_role: 'smo_mo',
       q5_prevalence: 'moderately_common',
       q6_conditions: ['depression', 'anxiety_panic', 'alcohol_substance_disorders'],
       q7_specialised_support: ['depression'],

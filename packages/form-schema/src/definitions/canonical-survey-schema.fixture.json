@@ -55,44 +55,16 @@
         {
           "id": "q4_role",
           "type": "single",
-          "label": "4. What is your primary role at the ART Centre?",
+          "label": "4. What is your current role at the ART Centre?",
           "required": true,
           "options": [
             {
               "id": "smo_mo",
-              "label": "Senior Medical Officer / Medical Officer (SMO/MO)"
-            },
-            {
-              "id": "staff_nurse",
-              "label": "Staff Nurse"
+              "label": "Doctor (SMO/MO)"
             },
             {
               "id": "counsellor",
               "label": "ART Counsellor"
-            },
-            {
-              "id": "data_manager",
-              "label": "Data Manager"
-            },
-            {
-              "id": "pharmacist",
-              "label": "Pharmacist"
-            },
-            {
-              "id": "care_coordinator",
-              "label": "Care Coordinator"
-            },
-            {
-              "id": "peer_educator",
-              "label": "Peer Educator"
-            },
-            {
-              "id": "community_care_coordinator",
-              "label": "Community Care Coordinator (CSC)"
-            },
-            {
-              "id": "lab_technician",
-              "label": "Lab Technician"
             },
             {
               "id": "other",
