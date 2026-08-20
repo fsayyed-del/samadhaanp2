@@ -166,7 +166,15 @@ export function SyncCentre() {
           <div className="space-y-3">
             {items.map((item) => {
               const isExpanded = expandedId === item.localId;
-              const serverStatus = item.serverStatus || (item.status === 'synced' ? 'synced' : item.status === 'syncing' ? 'syncing' : item.status === 'ready_to_sync' ? 'pending' : 'failed');
+              const serverStatus: 'accepted' | 'synced' | 'syncing' | 'pending' | 'failed' =
+                item.serverStatus ||
+                (item.status === 'synced'
+                  ? 'accepted'
+                  : item.status === 'syncing'
+                    ? 'syncing'
+                    : item.status === 'ready_to_sync'
+                      ? 'pending'
+                      : 'failed');
               const sheetsStatus = item.sheetsStatus || (item.status === 'synced' ? 'exported' : 'pending');
               const isAmended = (item.revisionNumber || 1) > 1;
 
@@ -181,7 +189,7 @@ export function SyncCentre() {
                         {/* 1. Server Status Badge */}
                         <span
                           className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md flex items-center gap-1.5 border ${
-                            serverStatus === 'synced'
+                            serverStatus === 'accepted' || serverStatus === 'synced'
                               ? 'bg-[hsl(145,60%,94%)] text-[hsl(145,65%,25%)] border-[hsl(145,60%,80%)]'
                               : serverStatus === 'syncing'
                                 ? 'bg-[hsl(210,80%,94%)] text-[hsl(210,80%,30%)] border-[hsl(210,80%,80%)]'
@@ -192,7 +200,7 @@ export function SyncCentre() {
                         >
                           <span
                             className={`w-2 h-2 rounded-full ${
-                              serverStatus === 'synced'
+                              serverStatus === 'accepted' || serverStatus === 'synced'
                                 ? 'bg-[hsl(145,65%,45%)]'
                                 : serverStatus === 'syncing'
                                   ? 'bg-[hsl(210,80%,50%)] animate-ping'
@@ -201,7 +209,7 @@ export function SyncCentre() {
                                     : 'bg-[hsl(215,15%,60%)]'
                             }`}
                           />
-                          Server: {serverStatus === 'synced' ? 'Synced' : serverStatus === 'syncing' ? 'Syncing...' : serverStatus === 'failed' ? 'Failed' : 'Pending'}
+                          Server: {serverStatus === 'accepted' || serverStatus === 'synced' ? 'Accepted' : serverStatus === 'syncing' ? 'Syncing...' : serverStatus === 'failed' ? 'Failed' : 'Pending'}
                         </span>
 
                         {/* 2. Google Sheets Status Badge */}
@@ -227,7 +235,7 @@ export function SyncCentre() {
                                     : 'bg-[hsl(215,15%,60%)]'
                             }`}
                           />
-                          Sheets: {sheetsStatus === 'exported' ? `Exported ${item.sheetRow ? `(Row ${item.sheetRow})` : ''}` : sheetsStatus === 'exporting' ? 'Exporting...' : sheetsStatus === 'failed' ? 'Export Failed' : 'Pending'}
+                          Sheets: {sheetsStatus === 'exported' ? `Exported ${item.sheetRow ? `(Row ${item.sheetRow})` : ''}` : sheetsStatus === 'exporting' ? 'Exporting...' : sheetsStatus === 'failed' ? 'Export Failed' : 'Pending Export'}
                         </span>
 
                         {isAmended && (

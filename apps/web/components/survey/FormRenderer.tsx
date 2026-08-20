@@ -517,12 +517,14 @@ export function FormRenderer({
 
               // Dynamic Option Carry-Forward for Q7
               let dynamicOptions: Option[] = q.options || [];
+              let isCarryForwardPending = false;
+              let carriedIds: string[] = [];
               if (q.carryForwardFrom) {
                 const sourceQ =
                   currentSection.questions.find((sq) => sq.id === q.carryForwardFrom) ||
                   formDef.sections.flatMap((s) => s.questions).find((sq) => sq.id === q.carryForwardFrom);
                 const sourceOptions = sourceQ?.options || [];
-                const carriedIds = getCarryForwardOptions(q, draft.answers);
+                carriedIds = getCarryForwardOptions(q, draft.answers);
                 const extraOptions = (q.options || []).filter(
                   (opt) =>
                     opt.id === 'none_of_selected' ||
@@ -534,8 +536,8 @@ export function FormRenderer({
                   const carriedOptions = sourceOptions.filter((opt) => carriedIds.includes(opt.id));
                   dynamicOptions = [...carriedOptions, ...extraOptions];
                 } else {
-                  // Fallback: When Q6 has not been selected yet, render all condition options + none option
-                  dynamicOptions = [...sourceOptions, ...extraOptions];
+                  isCarryForwardPending = true;
+                  dynamicOptions = [];
                 }
               }
 
@@ -586,7 +588,16 @@ export function FormRenderer({
                     />
                   )}
 
-                  {q.type === 'multi' && (
+                  {q.type === 'multi' && isCarryForwardPending ? (
+                    <div className="p-4 rounded-xl bg-[hsl(215,20%,97%)] border border-dashed border-[hsl(215,18%,85%)] text-center space-y-1">
+                      <p className="text-xs font-semibold text-[hsl(220,15%,35%)]">
+                        ⚠️ Select concerns in Question 6 first
+                      </p>
+                      <p className="text-[11px] text-[hsl(215,12%,50%)]">
+                        Only the conditions and concerns you select in Question 6 will appear here for specialised support assessment.
+                      </p>
+                    </div>
+                  ) : q.type === 'multi' ? (
                     <MultiChoiceField
                       id={q.id}
                       options={dynamicOptions}
@@ -598,7 +609,7 @@ export function FormRenderer({
                       onOtherSpecifyChange={(txt) => handleOtherSpecifyChange(q.id, txt)}
                       error={err}
                     />
-                  )}
+                  ) : null}
 
                   {q.type === 'select' && (
                     <SearchableSelectField

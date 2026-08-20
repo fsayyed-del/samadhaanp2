@@ -146,13 +146,20 @@ export class ClientSyncEngine {
       const data = (await res.json().catch(() => ({}))) as any;
 
       if (res.ok) {
-        const serverStatus = data.serverStatus || 'synced';
-        const sheetsStatus = data.sheetsStatus || 'exported';
+        // Identity assertion check
+        if (data.submissionId && data.submissionId !== item.submissionId) {
+          throw new Error(
+            `Identity assertion failure: Server returned mismatched submissionId (${data.submissionId} != ${item.submissionId})`,
+          );
+        }
+
+        const serverStatus = data.serverStatus || 'accepted';
+        const sheetsStatus = data.sheetsStatus || 'pending';
         const sheetRow = data.sheetRow;
 
-        // Successful acceptance or idempotent replay
+        // Update local record with dual statuses
         await db.submissionQueue.update(item.localId, {
-          status: 'synced',
+          status: sheetsStatus === 'exported' ? 'synced' : 'ready_to_sync',
           serverStatus,
           sheetsStatus,
           sheetRow,
@@ -167,7 +174,7 @@ export class ClientSyncEngine {
           occurredAt: new Date().toISOString(),
           type: 'submission_success',
           submissionId: item.submissionId,
-          status: 'synced',
+          status: sheetsStatus === 'exported' ? 'synced' : 'ready_to_sync',
           message:
             item.revisionNumber && item.revisionNumber > 1
               ? `Synced Revision ${item.revisionNumber} — Server: ${serverStatus}, Sheets: ${sheetsStatus}${sheetRow ? ` (Row ${sheetRow})` : ''}`

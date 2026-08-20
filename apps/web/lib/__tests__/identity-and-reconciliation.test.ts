@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AllianceFieldFormsDB } from '../db/database';
 import { ClientSyncEngine } from '../sync/sync-engine';
-import { SheetsExportService } from '../sync/sheets-export-service';
+import { ServerSheetsExporter } from '../../app/v1/submissions/server-sheets-exporter';
 import { LookupService } from '../lookups/lookup-service';
 import type { SubmissionQueueItem } from '@aff/form-schema';
 
@@ -48,7 +48,7 @@ describe('Phase 7: Comprehensive Submission Identity & Revision Synchronization 
       }),
     } as any);
 
-    const result = await SheetsExportService.exportToSheets({
+    const result = await ServerSheetsExporter.exportToSheets({
       ...subPayload,
       answerLabels: resolvedLabels,
       clientSubmittedAt: new Date().toISOString(),
@@ -75,7 +75,7 @@ describe('Phase 7: Comprehensive Submission Identity & Revision Synchronization 
       }),
     } as any);
 
-    const result = await SheetsExportService.exportToSheets({
+    const result = await ServerSheetsExporter.exportToSheets({
       submissionId: subId,
       idempotencyKey: 'idem-rev2',
       formId: 'art-centre-mental-health',
@@ -114,7 +114,7 @@ describe('Phase 7: Comprehensive Submission Identity & Revision Synchronization 
       }),
     } as any);
 
-    const result = await SheetsExportService.exportToSheets({
+    const result = await ServerSheetsExporter.exportToSheets({
       submissionId: subId,
       idempotencyKey: 'idem-rev4',
       formId: 'art-centre-mental-health',
@@ -154,7 +154,7 @@ describe('Phase 7: Comprehensive Submission Identity & Revision Synchronization 
       }),
     } as any);
 
-    const result = await SheetsExportService.exportToSheets({
+    const result = await ServerSheetsExporter.exportToSheets({
       submissionId: subId2,
       idempotencyKey: 'idem-sub2-rev1',
       formId: 'art-centre-mental-health',
@@ -271,7 +271,7 @@ describe('Phase 7: Comprehensive Submission Identity & Revision Synchronization 
       }),
     } as any);
 
-    const result = await SheetsExportService.exportToSheets({
+    const result = await ServerSheetsExporter.exportToSheets({
       submissionId: sentSubId,
       idempotencyKey: 'idem-tamper-check',
       formId: 'art-centre-mental-health',

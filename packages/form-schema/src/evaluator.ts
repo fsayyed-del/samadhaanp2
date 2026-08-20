@@ -177,6 +177,7 @@ export function validateQuestion(
   question: Question,
   answer: AnswerValue,
   otherSpecifyValue?: string,
+  allAnswers?: AnswerMap,
 ): string[] {
   const errors: string[] = [];
 
@@ -210,6 +211,34 @@ export function validateQuestion(
 
   // If no answer and not required, skip further validation
   if (answer === undefined || answer === null) return errors;
+
+  // Strict Carry-Forward Subset Validation (e.g. Q7 selections must be in Q6 selections)
+  if (question.carryForwardFrom && allAnswers) {
+    const sourceAnswer = allAnswers[question.carryForwardFrom];
+    const sourceAllowedIds = Array.isArray(sourceAnswer)
+      ? sourceAnswer
+      : typeof sourceAnswer === 'string' && sourceAnswer.length > 0
+        ? [sourceAnswer]
+        : [];
+
+    const allowedSet = new Set([
+      ...sourceAllowedIds,
+      ...(question.exclusiveOptionIds || ['none_of_selected']),
+    ]);
+
+    if (Array.isArray(answer)) {
+      const invalidSelections = answer.filter((id) => !allowedSet.has(id));
+      if (invalidSelections.length > 0) {
+        errors.push(
+          `Selected options must be selected from the concerns chosen in Question 6 first.`,
+        );
+      }
+    } else if (typeof answer === 'string' && answer.length > 0 && !allowedSet.has(answer)) {
+      errors.push(
+        `Selected option "${answer}" must be selected from the concerns chosen in Question 6 first.`,
+      );
+    }
+  }
 
   // "Other specify" required when other option selected
   if (question.otherSpecifyForOptionId) {
@@ -308,7 +337,7 @@ export function validateSection(
 
     const answer = answers[question.id];
     const otherValue = otherSpecifyValues?.[question.id];
-    const questionErrors = validateQuestion(question, answer, otherValue);
+    const questionErrors = validateQuestion(question, answer, otherValue, answers);
 
     if (questionErrors.length > 0) {
       errors.set(question.id, questionErrors);

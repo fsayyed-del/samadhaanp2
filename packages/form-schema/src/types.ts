@@ -167,7 +167,7 @@ export interface SubmissionQueueItem {
   otherSpecifyValues?: Record<string, string>;
   answerLabels?: Record<string, string | string[]>;
   status: QueueStatus;
-  serverStatus?: 'pending' | 'syncing' | 'synced' | 'failed';
+  serverStatus?: 'pending' | 'syncing' | 'accepted' | 'synced' | 'failed';
   sheetsStatus?: 'pending' | 'exporting' | 'exported' | 'failed';
   sheetRow?: number;
   lastSheetsError?: string;

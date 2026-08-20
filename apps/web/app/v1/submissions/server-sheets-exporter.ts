@@ -1,7 +1,7 @@
 import type { CreateSubmissionRequest } from '@aff/contracts';
-import { LookupService } from '../lookups/lookup-service';
+import { LookupService } from '@/lib/lookups/lookup-service';
 
-export interface SheetsExportResponse {
+export interface ServerSheetsExportResponse {
   ok: boolean;
   submissionId: string;
   revisionNumber: number;
@@ -11,29 +11,46 @@ export interface SheetsExportResponse {
   message?: string;
 }
 
-export class SheetsExportService {
-  private static defaultWebAppUrl =
-    process.env.APPS_SCRIPT_WEBAPP_URL ||
-    'https://script.google.com/macros/s/AKfycbwFwtuN1Ndy-IMAvrSOoGULX_rX05vgS3dvo4DbZ_5jfmm83UHsyQ7fr6sY_LdBfLxX/exec';
-  private static webhookSecret = process.env.APPS_SCRIPT_WEBHOOK_SECRET || '';
+/**
+ * Server-Side Only Google Sheets Outbox Exporter.
+ * Executes on Node.js / Serverless environment exclusively.
+ * NEVER executed in browser context.
+ */
+export class ServerSheetsExporter {
+  private static getWebAppUrl(): string {
+    return (
+      process.env.APPS_SCRIPT_WEBAPP_URL ||
+      'https://script.google.com/macros/s/AKfycbwFwtuN1Ndy-IMAvrSOoGULX_rX05vgS3dvo4DbZ_5jfmm83UHsyQ7fr6sY_LdBfLxX/exec'
+    );
+  }
+
+  private static getWebhookSecret(): string {
+    return process.env.APPS_SCRIPT_WEBHOOK_SECRET || '';
+  }
 
   /**
-   * Synchronously export or amend a submission in Google Sheets via Apps Script Webhook.
+   * Server-side export to Google Sheets via Apps Script Webhook.
    */
   static async exportToSheets(
-    submission: CreateSubmissionRequest & { answerLabels?: Record<string, string | string[]> },
-    customUrl?: string,
-  ): Promise<SheetsExportResponse> {
-    const webAppUrl = customUrl || this.defaultWebAppUrl;
+    submission: Partial<CreateSubmissionRequest> & {
+      submissionId: string;
+      answers?: Record<string, any>;
+      answerLabels?: Record<string, string | string[]>;
+    },
+  ): Promise<ServerSheetsExportResponse> {
+    const webAppUrl = this.getWebAppUrl();
     const isRevision = (submission.revisionNumber || 1) > 1;
 
-    // 1. Resolve human-readable labels for exact selected values
+    // Resolve human-readable labels for exact selected values
     const answerLabels =
       submission.answerLabels ||
-      LookupService.resolveAnswerLabels(submission.answers, submission.otherSpecifyValues);
+      LookupService.resolveAnswerLabels(
+        (submission.answers || {}) as Record<string, any>,
+        submission.otherSpecifyValues,
+      );
 
     const payload = {
-      webhookSecret: this.webhookSecret,
+      webhookSecret: this.getWebhookSecret(),
       submissionId: submission.submissionId,
       revisionNumber: submission.revisionNumber || 1,
       formVersion: submission.formVersion || '1.0.0',
@@ -46,21 +63,20 @@ export class SheetsExportService {
       workerAttempt: 1,
     };
 
-    // If no live WebApp URL is configured (e.g. unit test runner without internet), return mock success
-    if (!webAppUrl || webAppUrl === '') {
+    if (!webAppUrl) {
       return {
         ok: true,
         submissionId: submission.submissionId,
         revisionNumber: submission.revisionNumber || 1,
         sheetRow: 3,
         action: isRevision ? 'updated' : 'created',
-        message: 'Mock Sheets Sync Succeeded',
+        message: 'Mock Server Export Succeeded',
       };
     }
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000); // 15s timeout
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
 
       const res = await fetch(webAppUrl, {
         method: 'POST',
@@ -93,10 +109,10 @@ export class SheetsExportService {
         revisionNumber: data.revisionNumber || submission.revisionNumber || 1,
         sheetRow: data.sheetRow,
         action: data.action || (isRevision ? 'updated' : 'created'),
-        message: `Successfully synchronized to Google Sheets row ${data.sheetRow || 'in-place'}`,
+        message: `Successfully exported to Google Sheets row ${data.sheetRow || 'in-place'}`,
       };
     } catch (err: any) {
-      console.error('[SheetsExportService Error]', err);
+      console.error('[ServerSheetsExporter Error]', err);
       return {
         ok: false,
         submissionId: submission.submissionId,
