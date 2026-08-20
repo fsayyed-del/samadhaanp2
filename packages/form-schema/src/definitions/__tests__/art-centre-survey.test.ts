@@ -29,6 +29,35 @@ describe('Authoritative ART Centre Mental Health Survey — Verbatim Parity Suit
     expect(validateQuestion(consentQuestion, undefined).length).toBeGreaterThan(0);
   });
 
+  // T-001B: Consent narrative text
+  it('T-001B: Consent narrative text matches authoritative source document verbatim', () => {
+    const consentSec = ArtCentreSurveyV1.sections.find((s) => s.id === 'section_consent')!;
+    const consentQ = consentSec.questions.find((q) => q.id === 'consent')!;
+
+    const expectedNarrative =
+      'You are invited to participate in this survey, which aims to understand mental health needs, available services, referral systems, and challenges related to integrating mental health care within HIV/ART services. Your participation is voluntary. The information you provide will be used for survey and programme-planning purposes. You may choose not to participate and may stop the survey at any time.';
+
+    expect(consentSec.description).toBe(expectedNarrative);
+    expect(consentQ.description).toBe(expectedNarrative);
+  });
+
+  // T-002B: Q1, Q2, Q3 controlled lookups
+  it('T-002B: Q1, Q2, Q3 are controlled select questions bound to authoritative lookup sources', () => {
+    const sec1 = ArtCentreSurveyV1.sections.find((s) => s.id === 'section_1_facility_profile')!;
+    const q1 = sec1.questions.find((q) => q.id === 'q1_state')!;
+    const q2 = sec1.questions.find((q) => q.id === 'q2_district')!;
+    const q3 = sec1.questions.find((q) => q.id === 'q3_art_centre')!;
+
+    expect(q1.type).toBe('select');
+    expect(q1.lookupSource).toBe('states');
+
+    expect(q2.type).toBe('select');
+    expect(q2.lookupSource).toBe('districts');
+
+    expect(q3.type).toBe('select');
+    expect(q3.lookupSource).toBe('art_centres');
+  });
+
   // T-002: Role Other requires text specification
   it('T-002: Role Other requires text specification in otherSpecifyValues', () => {
     const roleQ = ArtCentreSurveyV1.sections[1]!.questions.find((q) => q.id === 'q4_role')!;
