@@ -5,7 +5,7 @@ import { Card, Button } from '@aff/ui';
 import { DraftCard } from './DraftCard';
 import { DraftService } from '../lib/drafts/draft-service';
 import { SubmissionService } from '../lib/sync/submission-service';
-import { ArtCentreSurveyV1 } from '@aff/form-schema';
+import { LATEST_FORM_VERSION } from '@aff/form-schema';
 import type { DraftRecord, SubmissionQueueItem } from '@aff/form-schema';
 
 export interface FormLibraryProps {
@@ -66,11 +66,11 @@ export function FormLibrary({
         <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-[hsl(215,18%,90%)] pb-6">
           <div className="space-y-2 max-w-2xl">
             <h2 className="text-lg md:text-xl font-bold text-[hsl(220,15%,15%)] leading-snug">
-              {ArtCentreSurveyV1.title}
+              {LATEST_FORM_VERSION.title}
             </h2>
 
             <p className="text-xs md:text-sm text-[hsl(215,12%,40%)] leading-relaxed">
-              {ArtCentreSurveyV1.description}
+              {LATEST_FORM_VERSION.description}
             </p>
           </div>
 

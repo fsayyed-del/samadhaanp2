@@ -118,10 +118,88 @@ describe('Authoritative Canonical Google Sheets Export Suite', () => {
     expect(CANONICAL_EXPORT_MANIFEST[14].header).toBe('Role Code');
     expect(CANONICAL_EXPORT_MANIFEST[15].header).toBe('Current Role');
     expect(CANONICAL_EXPORT_MANIFEST[43].header).toBe('Q18 Primary Referral Destination');
-    expect(CANONICAL_EXPORT_MANIFEST[44].header).toBe('Q19 Recommendation 1');
+    expect(CANONICAL_EXPORT_MANIFEST[44].header).toContain('Q19 Recommendation');
     expect(CANONICAL_EXPORT_MANIFEST[47].header).toBe('Edit Reason');
     expect(CANONICAL_EXPORT_MANIFEST[48].header).toBe('Last Exported At');
     expect(CANONICAL_EXPORT_MANIFEST[49].header).toBe('Export Job ID');
+  });
+
+  it('Phase 2 & 3: Row mapper generates exactly 50 aligned values for v1.1.0 submissions', () => {
+    const sampleV1_1 = {
+      submissionId: 'sub-1100-2222-3333-444455556666',
+      formId: 'art-centre-mental-health',
+      formVersion: '1.1.0',
+      lookupDatasetVersion: '2026.1.0',
+      revisionNumber: 1,
+      clientSubmittedAt: '2026-08-21T10:00:00.000Z',
+      serverAcceptedAt: '2026-08-21T10:00:02.000Z',
+      serverStatus: 'accepted',
+      sheetsStatus: 'exported',
+      answers: {
+        consent: 'agree',
+        q1_state: 'state_ka',
+        q2_district: 'dist_bangalore',
+        q3_art_centre: 'Bowring & Lady Curzon Hospital ART Centre',
+        q4_role: 'smo_mo',
+        q5_prevalence: 'very_common',
+        q6_conditions: ['depression', 'anxiety_panic'],
+        q7_specialised_support: ['depression'],
+        q8_vulnerable_groups: ['adolescents_young_adults'],
+        q9_care_journey_points: ['at_after_hiv_diagnosis'],
+        q10_impact_matrix: {
+          row_adherence: 'col_major_impact',
+          row_retention: 'col_moderate_impact',
+          row_timely_initiation: 'col_no_impact',
+          row_appointment_attendance: 'col_dont_know',
+          row_viral_suppression: 'col_major_impact',
+          row_quality_of_life: 'col_moderate_impact',
+        },
+        q11_identification_approaches: ['assessment_by_doctor_or_counsellor'],
+        q12_screening_tools: ['phq_9'],
+        q13_confidence_matrix: {
+          row_recognising_common: 'col_very_confident',
+          row_identifying_suicide_risk: 'col_not_at_all_confident',
+          row_triaging_specialist: 'col_dont_know',
+        },
+        q14_service_adequacy: 'adequate',
+        q15_referral_pathways: 'formal_documented_pathway',
+        q16_feedback_frequency: 'routinely_received',
+        q17_referral_destinations: ['dmhp_services'],
+        q19_recommendation: 'Establish tele-counselling protocols across district ART nodes.',
+      },
+      answerLabels: {
+        q1_state: 'Karnataka',
+        q2_district: 'Bengaluru Urban',
+        q3_art_centre: 'Bowring & Lady Curzon Hospital ART Centre',
+        q4_role: 'Doctor (SMO/MO)',
+        q5_prevalence: 'Very common (More than 25%)',
+        q6_conditions: ['Depression', 'Anxiety or panic disorders'],
+        q7_specialised_support: ['Depression'],
+        q8_vulnerable_groups: ['Adolescents and young adults'],
+        q9_care_journey_points: ['At or immediately after HIV diagnosis'],
+        q11_identification_approaches: ['Assessment by Doctor/Counsellor'],
+        q12_screening_tools: ['PHQ-9'],
+        q14_service_adequacy: 'Adequate',
+        q15_referral_pathways: 'A formal, documented referral pathway is available',
+        q16_feedback_frequency: 'Routinely received',
+        q17_referral_destinations: ['District Mental Health Programme (DMHP) services'],
+      },
+    };
+
+    const rowV1_1 = mapSubmissionToManifestRow(sampleV1_1);
+    expect(rowV1_1.length).toBe(50);
+    expect(rowV1_1[5]).toBe('v1.1.0');
+    expect(rowV1_1[17]).toBe('Very common (More than 25%)');
+    expect(rowV1_1[25]).toBe('Major impact (4)');
+    expect(rowV1_1[28]).toBe('I don’t know');
+    expect(rowV1_1[31]).toBe('Assessment by Doctor/Counsellor');
+    expect(rowV1_1[35]).toBe('Very confident (4)');
+    expect(rowV1_1[36]).toBe('Not at all confident');
+    expect(rowV1_1[37]).toBe('I don’t know');
+    expect(rowV1_1[38]).toBe('Adequate');
+    expect(rowV1_1[44]).toBe('Establish tele-counselling protocols across district ART nodes.');
+    expect(rowV1_1[45]).toBe(''); // Rec 2 empty for v1.1.0
+    expect(rowV1_1[46]).toBe(''); // Rec 3 empty for v1.1.0
   });
 
   it('Phase 2 & 3: Row mapper generates exactly 50 aligned values with no length drift', () => {

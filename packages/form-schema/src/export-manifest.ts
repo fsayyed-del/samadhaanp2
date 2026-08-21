@@ -74,10 +74,10 @@ export const CANONICAL_EXPORT_MANIFEST: ExportColumnDefinition[] = [
   { index: 43, key: 'q17_referral_destinations_other', header: 'Q17 Other Specification', source: 'otherSpecifyValues.q17_referral_destinations', type: 'text', section: 'Integration & Services', bg: COLOR_INTEGRATION, width: 140 },
   { index: 44, key: 'q18_primary_referral_destination', header: 'Q18 Primary Referral Destination', source: 'answerLabels.q18_primary_destination', type: 'single', section: 'Integration & Services', bg: COLOR_INTEGRATION, width: 180 },
 
-  // 45-47: Section 4 Recommendations
-  { index: 45, key: 'q19_recommendation_1', header: 'Q19 Recommendation 1', source: 'answers.q19_rec1', type: 'text', section: 'Recommendations', bg: COLOR_RECOMMENDATIONS, width: 220 },
-  { index: 46, key: 'q19_recommendation_2', header: 'Q19 Recommendation 2', source: 'answers.q19_rec2', type: 'text', section: 'Recommendations', bg: COLOR_RECOMMENDATIONS, width: 220 },
-  { index: 47, key: 'q19_recommendation_3', header: 'Q19 Recommendation 3', source: 'answers.q19_rec3', type: 'text', section: 'Recommendations', bg: COLOR_RECOMMENDATIONS, width: 220 },
+  // 45-47: Section 4 Recommendations (v1.0.0 has 3, v1.1.0 has 1 optional recommendation in Col 45)
+  { index: 45, key: 'q19_recommendation_1', header: 'Q19 Recommendation / Recommendation 1', source: 'answers.q19_recommendation', type: 'text', section: 'Recommendations', bg: COLOR_RECOMMENDATIONS, width: 220 },
+  { index: 46, key: 'q19_recommendation_2', header: 'Q19 Recommendation 2 (v1.0.0)', source: 'answers.q19_rec2', type: 'text', section: 'Recommendations', bg: COLOR_RECOMMENDATIONS, width: 220 },
+  { index: 47, key: 'q19_recommendation_3', header: 'Q19 Recommendation 3 (v1.0.0)', source: 'answers.q19_rec3', type: 'text', section: 'Recommendations', bg: COLOR_RECOMMENDATIONS, width: 220 },
 
   // 48-50: Audit & Revisions
   { index: 48, key: 'edit_reason', header: 'Edit Reason', source: 'editReason', type: 'text', section: 'Audit', bg: COLOR_AUDIT, width: 180 },
@@ -86,34 +86,40 @@ export const CANONICAL_EXPORT_MANIFEST: ExportColumnDefinition[] = [
 ];
 
 /**
- * Format rating labels for matrix rows (1-5 scale)
+ * Format rating labels for matrix rows (supports both v1.0.0 and v1.1.0 scales)
  */
 export function formatMatrixRatingLabel(val: unknown): string {
   if (val === undefined || val === null || val === '') return '';
   const str = String(val).toLowerCase();
-  if (str === '5' || str.includes('very_major') || str.includes('5')) return 'Very major impact (5)';
-  if (str === '4' || str.includes('major') || str.includes('4')) return 'Major impact (4)';
-  if (str === '3' || str.includes('moderate') || str.includes('3')) return 'Moderate impact (3)';
-  if (str === '2' || str.includes('slight') || str.includes('2')) return 'Slight impact (2)';
-  if (str === '1' || str.includes('no_impact') || str.includes('1')) return 'No impact (1)';
+  if (str.includes('dont_know') || str.includes("don't know")) return "I don’t know";
+  if (str === '5' || str.includes('very_major')) return 'Very major impact (5)';
+  if (str === '4' || str.includes('major')) return 'Major impact (4)';
+  if (str === '3' || str.includes('moderate')) return 'Moderate impact (3)';
+  if (str === '2' || str.includes('slight')) return 'Slight impact (2)';
+  if (str === '1' || str.includes('no_impact')) return 'No impact (1)';
+  if (str.includes('unable')) return 'Unable to assess';
   return String(val);
 }
 
 /**
- * Format confidence rating labels (1-4 scale)
+ * Format confidence rating labels (supports both v1.0.0 and v1.1.0 scales)
  */
 export function formatConfidenceRatingLabel(val: unknown): string {
   if (val === undefined || val === null || val === '') return '';
   const str = String(val).toLowerCase();
-  if (str === '1' || str.includes('not_confident') || str.includes('1')) return 'Not confident (1)';
-  if (str === '2' || str.includes('slightly') || str.includes('2')) return 'Slightly confident (2)';
-  if (str === '3' || str.includes('moderately') || str.includes('3')) return 'Moderately confident (3)';
-  if (str === '4' || str.includes('very_confident') || str.includes('4')) return 'Very confident (4)';
+  if (str.includes('dont_know') || str.includes("don't know")) return "I don’t know";
+  if (str.includes('not_part')) return 'Not part of my role';
+  if (str.includes('not_at_all') || str === 'not_confident' || str === 'col_not_confident') return 'Not at all confident';
+  if (str.includes('extremely')) return 'Extremely confident (5)';
+  if (str.includes('very_confident') || str === '4') return 'Very confident (4)';
+  if (str.includes('moderately')) return 'Moderately confident (3)';
+  if (str.includes('slightly')) return 'Slightly confident (2)';
   return String(val);
 }
 
 /**
  * Map canonical submission into exact 50-column row array matching the manifest.
+ * Version-aware: handles both v1.0.0 and v1.1.0 seamlessly.
  */
 export function mapSubmissionToManifestRow(
   submission: Record<string, any>,
@@ -124,6 +130,7 @@ export function mapSubmissionToManifestRow(
   const others = submission.otherSpecifyValues || {};
   const q10 = answers.q10_impact_matrix || {};
   const q13 = answers.q13_confidence_matrix || {};
+  const isV1_1 = String(submission.formVersion || '').includes('1.1');
 
   const getMultiString = (key: string): string => {
     if (labels[key]) {
@@ -149,7 +156,7 @@ export function mapSubmissionToManifestRow(
     String(submission.serverStatus || 'accepted'),
     String(submission.sheetsStatus || 'exported'),
     String(submission.formId || 'art-centre-mental-health'),
-    'v' + String(submission.formVersion || '1.0.0'),
+    'v' + String(submission.formVersion || '1.1.0'),
     String(submission.clientSubmittedAt || submission.submittedAt || new Date().toISOString()),
     String(submission.serverAcceptedAt || submission.updatedAt || new Date().toISOString()),
 
@@ -195,10 +202,10 @@ export function mapSubmissionToManifestRow(
     String(others.q17_referral_destinations || ''),
     getSingleString('q18_primary_destination'),
 
-    // 45-47: Section 4 Recommendations
-    String(answers.q19_rec1 || ''),
-    String(answers.q19_rec2 || ''),
-    String(answers.q19_rec3 || ''),
+    // 45-47: Section 4 Recommendations (v1.1.0 uses single recommendation in Col 45)
+    String(answers.q19_recommendation || answers.q19_rec1 || ''),
+    isV1_1 ? '' : String(answers.q19_rec2 || ''),
+    isV1_1 ? '' : String(answers.q19_rec3 || ''),
 
     // 48-50: Audit & Revisions
     String(submission.editReason || (Number(submission.revisionNumber) > 1 ? 'Amendment' : 'Initial submission')),
@@ -206,7 +213,7 @@ export function mapSubmissionToManifestRow(
     String(submission.exportJobId || submission.requestId || `exp_${String(submission.submissionId || '').slice(0, 8)}`),
   ];
 
-  // Mandatory assertion
+  // Mandatory assertion: Exactly 50 columns
   if (rowValues.length !== CANONICAL_EXPORT_MANIFEST.length) {
     throw new Error(
       `Manifest Alignment Error: Expected exactly ${CANONICAL_EXPORT_MANIFEST.length} columns, but generated ${rowValues.length} values.`,

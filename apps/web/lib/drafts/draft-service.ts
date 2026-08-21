@@ -8,7 +8,7 @@ export class DraftService {
    */
   static async createDraft(
     formId = 'art-centre-mental-health',
-    formVersion = '1.0.0',
+    formVersion = '1.1.0',
     lookupDatasetVersion = '2026.1.0',
   ): Promise<DraftRecord> {
     const localId = generateUUID();

@@ -53,7 +53,7 @@ export class ServerSheetsExporter {
       webhookSecret: this.getWebhookSecret(),
       submissionId: submission.submissionId,
       revisionNumber: submission.revisionNumber || 1,
-      formVersion: submission.formVersion || '1.0.0',
+      formVersion: submission.formVersion || '1.1.0',
       lookupDatasetVersion: submission.lookupDatasetVersion || '2026.1.0',
       submittedAt: submission.clientSubmittedAt || new Date().toISOString(),
       editReason: submission.editReason || (isRevision ? 'Amendment' : 'Initial submission'),

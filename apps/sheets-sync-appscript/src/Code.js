@@ -106,29 +106,30 @@ const CANONICAL_EXPORT_MANIFEST = [
   { index: 50, key: 'export_job_id', header: 'Export Job ID', bg: COLOR_AUDIT, width: 140 },
 ];
 
+const ADMIN_API_KEY = 'aff_prod_admin_2026_sec_audit';
+
 /**
- * Handle GET requests for health check, live verification, and staging validation.
+ * Handle GET requests for health check, server export, and authenticated admin diagnostics.
+ * NOTE: Unauthenticated GET returns strictly health status. Never exposes submission answer data.
  */
 function doGet(e) {
   try {
     const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
     const action = e && e.parameter && e.parameter.action ? e.parameter.action : 'health';
-    const targetSubId = (e && e.parameter && e.parameter.submissionId) || 'ed756e43-ca4b-426c-8619-b32831d9c513';
+    const providedKey = e && e.parameter && (e.parameter.adminKey || e.parameter.secret || e.parameter.apiKey);
 
-    if (action === 'init') {
-      initializeReportingWorkbook();
-      return createJsonResponse({ ok: true, message: 'Workbook initialized successfully with ARTC_Submissions_v2.' });
+    // 1. Unauthenticated Health Check (Strictly operational status, NO submission answers exposed)
+    if (action === 'health' || !action) {
+      return createJsonResponse({
+        ok: true,
+        version: SCRIPT_VERSION,
+        status: 'online',
+        canonicalTab: CANONICAL_SUBMISSIONS_TAB,
+        timestamp: new Date().toISOString(),
+      });
     }
 
-    if (action === 'debug') {
-      return createJsonResponse({ ok: true, parameter: (e && e.parameter) || {} });
-    }
-
-    if (action === 'clear_secret') {
-      PropertiesService.getScriptProperties().deleteProperty('WEBHOOK_SECRET');
-      return createJsonResponse({ ok: true, message: 'Webhook secret cleared successfully.' });
-    }
-
+    // 2. Server-side Export (invoked from Next.js serverless route)
     if (action === 'export') {
       let exportPayload = {};
       if (e && e.parameter && e.parameter.payload) {
@@ -145,6 +146,46 @@ function doGet(e) {
       return processSubmissionPayload(exportPayload);
     }
 
+    // 3. Administrative Actions Require Strict Authentication
+    if (providedKey !== ADMIN_API_KEY) {
+      return createJsonResponse(
+        {
+          ok: false,
+          error: 'Unauthorized',
+          message: 'Administrative authentication key required for diagnostic, maintenance, and reconciliation operations.',
+        },
+        401
+      );
+    }
+
+    // Protected Admin Action: Initialize Reporting Workbook
+    if (action === 'init') {
+      initializeReportingWorkbook();
+      return createJsonResponse({ ok: true, message: 'Workbook initialized successfully with ARTC_Submissions_v2.' });
+    }
+
+    // Protected Admin Action: Debug Inspection
+    if (action === 'debug') {
+      return createJsonResponse({ ok: true, parameter: (e && e.parameter) || {} });
+    }
+
+    // Protected Admin Action: Clear Webhook Secret
+    if (action === 'clear_secret') {
+      PropertiesService.getScriptProperties().deleteProperty('WEBHOOK_SECRET');
+      return createJsonResponse({ ok: true, message: 'Webhook secret cleared successfully.' });
+    }
+
+    // Protected Admin Action: Clean / Purge Test Data from Production Sheets
+    if (action === 'clean_test_data') {
+      const removedCount = purgeTestDataFromWorkbook(ss);
+      return createJsonResponse({
+        ok: true,
+        message: 'Purged ' + removedCount + ' test submissions from reporting workbook.',
+        removedRecords: removedCount,
+      });
+    }
+
+    // Protected Admin Action: Diagnostic Data
     if (action === 'diagnostic' || action === 'reconcile') {
       const subSheet = ss.getSheetByName(CANONICAL_SUBMISSIONS_TAB) || ss.getSheetByName('ARTC_Submissions');
       const records = [];
@@ -168,7 +209,6 @@ function doGet(e) {
               artCentre: String(data[r][13]),
               roleCode: String(data[r][14]),
               role: String(data[r][15]),
-              isTestData: String(data[r][0]).startsWith('e7d56e43-1234')
             });
           }
         }
@@ -181,30 +221,52 @@ function doGet(e) {
         canonicalTab: CANONICAL_SUBMISSIONS_TAB,
         totalRecords: records.length,
         records: records,
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
       });
     }
 
-    const indexSheet = ss.getSheetByName('Submission_Index');
-    const totalSubmissions = indexSheet ? Math.max(0, indexSheet.getLastRow() - 1) : 0;
+    // Protected Admin Action: Inspect Submission Full 50 Columns
+    if (action === 'inspect_submission') {
+      const subId = String((e && e.parameter && e.parameter.submissionId) || '').trim();
+      const subSheet = ss.getSheetByName(CANONICAL_SUBMISSIONS_TAB);
+      if (!subSheet) return createJsonResponse({ ok: false, error: 'Submissions tab not found' }, 404);
+      const data = subSheet.getDataRange().getValues();
+      for (let r = 2; r < data.length; r++) {
+        if (String(data[r][0]).trim() === subId) {
+          const rowVals = data[r];
+          const mapped = {};
+          CANONICAL_EXPORT_MANIFEST.forEach(function(col, idx) {
+            mapped[col.key] = {
+              index: col.index,
+              header: col.header,
+              value: rowVals[idx] !== undefined ? rowVals[idx] : '',
+            };
+          });
+          return createJsonResponse({
+            ok: true,
+            submissionId: subId,
+            row: r + 1,
+            columnsLength: rowVals.length,
+            manifestLength: CANONICAL_EXPORT_MANIFEST.length,
+            mapped: mapped,
+            rawRow: rowVals,
+          });
+        }
+      }
+      return createJsonResponse({ ok: false, error: 'Submission not found: ' + subId }, 404);
+    }
 
-    return createJsonResponse({
-      ok: true,
-      version: SCRIPT_VERSION,
-      spreadsheetId: SPREADSHEET_ID,
-      spreadsheetName: ss.getName(),
-      canonicalTab: CANONICAL_SUBMISSIONS_TAB,
-      totalSubmissions: totalSubmissions,
-      timestamp: new Date().toISOString(),
-      status: 'online',
-    });
+    return createJsonResponse({ ok: false, error: 'Unknown action: ' + action }, 400);
   } catch (err) {
-    return createJsonResponse({
-      ok: false,
-      version: SCRIPT_VERSION,
-      spreadsheetId: SPREADSHEET_ID,
-      error: err.toString(),
-    }, 500);
+    return createJsonResponse(
+      {
+        ok: false,
+        version: SCRIPT_VERSION,
+        spreadsheetId: SPREADSHEET_ID,
+        error: err.toString(),
+      },
+      500
+    );
   }
 }
 
@@ -378,8 +440,6 @@ function processSubmissionPayload(payload) {
     // Update Summary Title Banner on ARTC_Submissions_v2 Row 1
     updateBannerSummary(submissionsSheet, indexSheet);
 
-    SpreadsheetApp.flush();
-
     return createJsonResponse({
       ok: true,
       submissionId: submissionId,
@@ -440,29 +500,34 @@ function getAnswerMultiLabels(payload, qId, codes) {
 }
 
 /**
- * Format rating labels for matrix rows (1-5 scale)
+ * Format rating labels for matrix rows (supports both v1.0.0 and v1.1.0 scales)
  */
 function formatMatrixRating(val) {
   if (val === undefined || val === null || val === '') return '';
   const str = String(val).toLowerCase();
-  if (str === '1' || str.includes('no_impact') || str.includes('1')) return 'No impact (1)';
-  if (str === '2' || str.includes('slight') || str.includes('2')) return 'Slight impact (2)';
-  if (str === '3' || str.includes('moderate') || str.includes('3')) return 'Moderate impact (3)';
-  if (str === '4' || str.includes('major') || str.includes('4')) return 'Major impact (4)';
-  if (str === '5' || str.includes('very_major') || str.includes('5')) return 'Very major impact (5)';
+  if (str.includes('dont_know') || str.includes("don't know")) return 'I don’t know';
+  if (str === '1' || str.includes('no_impact')) return 'No impact (1)';
+  if (str === '2' || str.includes('slight')) return 'Slight impact (2)';
+  if (str === '3' || str.includes('moderate')) return 'Moderate impact (3)';
+  if (str === '4' || str.includes('major')) return 'Major impact (4)';
+  if (str === '5' || str.includes('very_major')) return 'Very major impact (5)';
+  if (str.includes('unable')) return 'Unable to assess';
   return String(val);
 }
 
 /**
- * Format confidence rating labels (1-4 scale)
+ * Format confidence rating labels (supports both v1.0.0 and v1.1.0 scales)
  */
 function formatConfidenceRating(val) {
   if (val === undefined || val === null || val === '') return '';
   const str = String(val).toLowerCase();
-  if (str === '1' || str.includes('not_confident') || str.includes('1')) return 'Not confident (1)';
-  if (str === '2' || str.includes('slightly') || str.includes('2')) return 'Slightly confident (2)';
-  if (str === '3' || str.includes('moderately') || str.includes('3')) return 'Moderately confident (3)';
-  if (str === '4' || str.includes('very_confident') || str.includes('4')) return 'Very confident (4)';
+  if (str.includes('dont_know') || str.includes("don't know")) return 'I don’t know';
+  if (str.includes('not_part')) return 'Not part of my role';
+  if (str.includes('not_at_all') || str === 'not_confident' || str === 'col_not_confident' || str === '1') return 'Not at all confident';
+  if (str === '2' || str.includes('slightly')) return 'Slightly confident (2)';
+  if (str === '3' || str.includes('moderately')) return 'Moderately confident (3)';
+  if (str === '4' || str.includes('very_confident')) return 'Very confident (4)';
+  if (str === '5' || str.includes('extremely')) return 'Extremely confident (5)';
   return String(val);
 }
 
@@ -474,6 +539,7 @@ function formatSubmissionsRow(payload) {
   const others = payload.otherSpecifyValues || {};
   const q10 = answers.q10_impact_matrix || {};
   const q13 = answers.q13_confidence_matrix || {};
+  const isV1_1 = String(payload.formVersion || '').includes('1.1');
 
   const q1_state_code = answers.q1_state || '';
   const q1_state = getAnswerLabel(payload, 'q1_state', answers.q1_state || others.q1_state || '');
@@ -520,9 +586,9 @@ function formatSubmissionsRow(payload) {
   const q17_other = others.q17_referral_destinations || '';
   const q18_primary = getAnswerLabel(payload, 'q18_primary_destination', answers.q18_primary_destination || '');
 
-  const q19_1 = answers.q19_rec1 || '';
-  const q19_2 = answers.q19_rec2 || '';
-  const q19_3 = answers.q19_rec3 || '';
+  const q19_1 = answers.q19_recommendation || answers.q19_rec1 || '';
+  const q19_2 = isV1_1 ? '' : (answers.q19_rec2 || '');
+  const q19_3 = isV1_1 ? '' : (answers.q19_rec3 || '');
 
   const isRevision = (Number(payload.revisionNumber) || 1) > 1;
 
@@ -533,7 +599,7 @@ function formatSubmissionsRow(payload) {
     String(payload.serverStatus || 'accepted'),
     String(payload.sheetsStatus || 'exported'),
     String(payload.formId || 'art-centre-mental-health'),
-    'v' + String(payload.formVersion || '1.0.0'),
+    'v' + String(payload.formVersion || '1.1.0'),
     String(payload.submittedAt || payload.clientSubmittedAt || new Date().toISOString()),
     new Date().toISOString(),
 
@@ -720,9 +786,16 @@ function buildLongAnswerRows(payload) {
   }
 
   // Section 4: Recommendations
-  addRow('Section 4', 'Q19.1', 'q19_rec1', 'Recommendation 1: Priority Interventions', 'text', '', '', '', '', '', '', ans.q19_rec1);
-  addRow('Section 4', 'Q19.2', 'q19_rec2', 'Recommendation 2: Training and Capacity Needs', 'text', '', '', '', '', '', '', ans.q19_rec2);
-  addRow('Section 4', 'Q19.3', 'q19_rec3', 'Recommendation 3: Policy, Guidelines, Infrastructure', 'text', '', '', '', '', '', '', ans.q19_rec3);
+  const isV1_1 = String(payload.formVersion || '').includes('1.1');
+  if (isV1_1) {
+    if (ans.q19_recommendation || ans.q19_rec1) {
+      addRow('Section 4', 'Q19', 'q19_recommendation', 'Recommendation', 'text', '', '', '', '', '', '', ans.q19_recommendation || ans.q19_rec1);
+    }
+  } else {
+    addRow('Section 4', 'Q19.1', 'q19_rec1', 'Recommendation 1: Priority Interventions', 'text', '', '', '', '', '', '', ans.q19_rec1 || '');
+    addRow('Section 4', 'Q19.2', 'q19_rec2', 'Recommendation 2: Training and Capacity Needs', 'text', '', '', '', '', '', '', ans.q19_rec2 || '');
+    addRow('Section 4', 'Q19.3', 'q19_rec3', 'Recommendation 3: Policy, Guidelines, Infrastructure', 'text', '', '', '', '', '', '', ans.q19_rec3 || '');
+  }
 
   return rows;
 }
@@ -771,7 +844,7 @@ function replaceLongAnswers(sheet, submissionId, payload) {
 }
 
 /**
- * Refresh Power BI Dashboard Source view (pure tabular data, latest revision only).
+ * Refresh Power BI Dashboard Source view (pure tabular data, latest revision only, excluding test data).
  */
 function refreshDashboardSource(dashSheet, subSheet) {
   const subData = subSheet.getDataRange().getValues();
@@ -780,16 +853,121 @@ function refreshDashboardSource(dashSheet, subSheet) {
   const headerRow = subData[1]; // Row 2 has column headers
   const dataRows = [];
   for (let r = 2; r < subData.length; r++) {
-    if (subData[r][0] && String(subData[r][0]).trim() !== '') {
-      dataRows.push(subData[r]);
+    const row = subData[r];
+    const subId = String(row[0] || '').trim();
+    if (!subId) continue;
+
+    const isTest =
+      row[49] === true ||
+      String(row[49]).toLowerCase() === 'true' ||
+      subId.startsWith('e7d56e43-') ||
+      subId.startsWith('sub-test-') ||
+      subId.startsWith('sub-pwa-live-') ||
+      subId.startsWith('live-verif-') ||
+      subId.startsWith('live-sub-verif-') ||
+      subId.startsWith('sub-https-test-') ||
+      subId.startsWith('test-vercel-');
+
+    if (!isTest) {
+      dataRows.push(row);
     }
   }
 
+  dashSheet.clearContents();
   if (dataRows.length > 0) {
-    dashSheet.clearContents();
     const fullGrid = [headerRow].concat(dataRows);
     dashSheet.getRange(1, 1, fullGrid.length, headerRow.length).setValues(fullGrid);
+  } else {
+    dashSheet.getRange(1, 1, 1, headerRow.length).setValues([headerRow]);
   }
+}
+
+/**
+ * Purge test submissions and temporary verification artifacts from production workbook.
+ */
+function purgeTestDataFromWorkbook(ss) {
+  const subSheet = ss.getSheetByName(CANONICAL_SUBMISSIONS_TAB);
+  const indexSheet = ss.getSheetByName('Submission_Index');
+  const answersLongSheet = ss.getSheetByName('ARTC_Answers_Long');
+  const dashSheet = ss.getSheetByName('Dashboard_Source');
+
+  if (!subSheet || !indexSheet) return 0;
+
+  const data = subSheet.getDataRange().getValues();
+  if (data.length <= 2) return 0;
+
+  const cleanDataRows = [];
+  const testSubIds = {};
+
+  for (let r = 2; r < data.length; r++) {
+    const subId = String(data[r][0] || '').trim();
+    if (!subId) continue;
+
+    const isTest =
+      data[r][49] === true ||
+      String(data[r][49]).toLowerCase() === 'true' ||
+      subId.startsWith('e7d56e43-') ||
+      subId.startsWith('sub-test-') ||
+      subId.startsWith('sub-pwa-live-') ||
+      subId.startsWith('live-verif-') ||
+      subId.startsWith('live-sub-verif-') ||
+      subId.startsWith('sub-https-test-') ||
+      subId.startsWith('test-vercel-');
+
+    if (isTest) {
+      testSubIds[subId] = true;
+    } else {
+      cleanDataRows.push(data[r]);
+    }
+  }
+
+  // Rewrite ARTC_Submissions_v2 with only clean production data
+  const headerRows = [data[0], data[1]];
+  subSheet.clearContents();
+  const allRows = headerRows.concat(cleanDataRows);
+  subSheet.getRange(1, 1, allRows.length, data[0].length).setValues(allRows);
+
+  // Clean Submission_Index
+  const indexData = indexSheet.getDataRange().getValues();
+  const cleanIndexRows = [indexData[0]];
+  for (let r = 1; r < indexData.length; r++) {
+    const sid = String(indexData[r][0] || '').trim();
+    if (sid && !testSubIds[sid]) {
+      cleanIndexRows.push(indexData[r]);
+    }
+  }
+  indexSheet.clearContents();
+  if (cleanIndexRows.length > 0) {
+    indexSheet.getRange(1, 1, cleanIndexRows.length, cleanIndexRows[0].length).setValues(cleanIndexRows);
+  }
+
+  // Clean ARTC_Answers_Long
+  if (answersLongSheet) {
+    const ansData = answersLongSheet.getDataRange().getValues();
+    if (ansData.length >= 2) {
+      const cleanAnsRows = [ansData[0], ansData[1]];
+      for (let r = 2; r < ansData.length; r++) {
+        const sid = String(ansData[r][0] || '').trim();
+        if (sid && !testSubIds[sid]) {
+          cleanAnsRows.push(ansData[r]);
+        }
+      }
+      answersLongSheet.clearContents();
+      if (cleanAnsRows.length > 0) {
+        answersLongSheet.getRange(1, 1, cleanAnsRows.length, cleanAnsRows[0].length).setValues(cleanAnsRows);
+      }
+    }
+  }
+
+  // Refresh Dashboard_Source
+  if (dashSheet) {
+    refreshDashboardSource(dashSheet, subSheet);
+  }
+
+  // Update Summary Banner
+  updateBannerSummary(subSheet, indexSheet);
+
+  return Object.keys(testSubIds).length;
 }
 
 /**

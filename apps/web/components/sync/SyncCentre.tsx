@@ -6,7 +6,7 @@ import { Card, Button } from '@aff/ui';
 import { SubmissionService } from '../../lib/sync/submission-service';
 import { ClientSyncEngine } from '../../lib/sync/sync-engine';
 import { checkApiReachability } from '../../lib/sync/reachability';
-import { ArtCentreSurveyV1 } from '@aff/form-schema';
+import { getFormDefinition } from '@aff/form-schema';
 import { SubmissionViewModal } from './SubmissionViewModal';
 import type { SubmissionQueueItem } from '@aff/form-schema';
 
@@ -109,7 +109,7 @@ export function SyncCentre() {
       {viewingItem && (
         <SubmissionViewModal
           item={viewingItem}
-          formDef={ArtCentreSurveyV1}
+          formDef={getFormDefinition(viewingItem.formId, viewingItem.formVersion)}
           onClose={() => setViewingItem(null)}
           onEdit={() => {
             const target = viewingItem;

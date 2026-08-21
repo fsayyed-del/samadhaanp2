@@ -246,13 +246,14 @@ export class LookupService {
       labels.q4_role = roleLabels[answers.q4_role] || String(answers.q4_role);
     }
 
-    // 5. Q5 Prevalence
+    // 5. Q5 Prevalence (supports v1.0.0 and v1.1.0)
     const prevLabels: Record<string, string> = {
-      very_common: 'Very common (81–100%)',
+      very_common: 'Very common (More than 25%)',
+      common: 'Common (6–25%)',
+      uncommon: 'Uncommon (1–5%)',
+      rare: 'Rare (Less than 1%)',
+      unable_to_estimate: 'Unable to estimate',
       moderately_common: 'Moderately common (41–60%)',
-      common: 'Common (61–80%)',
-      uncommon: 'Uncommon (21–40%)',
-      rare: 'Rare (1–20%)',
       not_seen: 'Not seen / None (0%)',
       dont_know: 'Do not know / Unsure',
     };
@@ -264,12 +265,14 @@ export class LookupService {
     const condLabels: Record<string, string> = {
       depression: 'Depression',
       anxiety_panic: 'Anxiety or panic disorders',
-      alcohol_substance_disorders: 'Alcohol or substance use disorders',
-      suicidal_ideation_attempts: 'Suicidal ideation or self-harm attempts',
-      severe_mental_disorders: 'Severe mental disorders (e.g. Psychosis, Bipolar disorder)',
-      adjustment_grief_stigma: 'Adjustment issues, grief, or severe stigma-related distress',
-      cognitive_impairment_dementia: 'Cognitive impairment or HIV-associated neurocognitive disorders (HAND)',
-      sleep_disorders: 'Sleep disorders / Chronic insomnia',
+      schizophrenia: 'Schizophrenia',
+      bipolar: 'Bipolar disorder',
+      adhd: 'Attention-deficit/hyperactivity disorder (ADHD)',
+      epilepsy: 'Epilepsy',
+      dementia: "Dementia, including Alzheimer's disease",
+      suicidal_thoughts: 'Suicidal thoughts or self-harm concerns',
+      alcohol_substance_disorders: 'Alcohol and other substance-use disorders',
+      stigma_discrimination: 'HIV-related stigma or discrimination',
       other: otherSpecifyValues.q6_conditions || 'Other Conditions',
     };
     if (Array.isArray(answers.q6_conditions)) {
@@ -283,15 +286,26 @@ export class LookupService {
 
     // 8. Q8 Vulnerable Groups
     const groupLabels: Record<string, string> = {
-      adolescents_young_adults: 'Adolescents and young adults (10–24 years)',
-      pregnant_postpartum_women: 'Pregnant and postpartum women',
-      female_sex_workers: 'Female sex workers (FSW)',
-      men_who_have_sex_with_men: 'Men who have sex with men (MSM)',
+      adolescents_young_adults: 'Adolescents and young adults',
+      women: 'Women',
+      men: 'Men',
+      transgender_people: 'Transgender people',
       transgender_persons: 'Transgender and non-binary individuals',
+      msm: 'Men who have sex with men (MSM)',
+      men_who_have_sex_with_men: 'Men who have sex with men (MSM)',
+      pwid: 'People who inject drugs (PWID)',
       people_who_inject_drugs: 'People who inject drugs (PWID)',
-      migrants_mobile_populations: 'Migrant and seasonal mobile workers',
+      sex_workers: 'Sex workers',
+      female_sex_workers: 'Female sex workers (FSW)',
+      migrants_mobile_populations: 'Migrants or mobile populations',
+      newly_diagnosed_plhiv: 'Newly diagnosed PLHIV',
+      long_term_art_clients: 'Long-term ART clients',
+      clients_treatment_failure: 'Clients experiencing treatment failure',
+      clients_advanced_hiv: 'Clients with advanced HIV disease',
+      pregnant_postpartum_women: 'Pregnant or postpartum women',
+      older_adults_50_plus: 'Older adults (50 years and above)',
       elderly_people_living_with_hiv: 'Older adults living with HIV (50+ years)',
-      key_populations: 'Key populations (general)',
+      clients_experiencing_violence: 'Clients experiencing violence',
       other: otherSpecifyValues.q8_vulnerable_groups || 'Other Vulnerable Groups',
     };
     if (Array.isArray(answers.q8_vulnerable_groups)) {
@@ -300,27 +314,36 @@ export class LookupService {
 
     // 9. Q9 Care Journey Points
     const journeyLabels: Record<string, string> = {
-      art_initiation_early_phase: 'At ART initiation / early treatment phase (first 6 months)',
-      routine_long_term_care: 'During routine long-term follow-up visits',
+      at_after_hiv_diagnosis: 'At or immediately after HIV diagnosis',
+      art_initiation_early_phase: 'ART initiation or early phase of ART',
+      routine_long_term_care: 'Routine long-term HIV care',
+      suspected_confirmed_failure: 'Suspected or confirmed treatment failure',
       treatment_failure_regimen_switch: 'During suspected/confirmed treatment failure or regimen switches',
-      loss_to_follow_up_re_engagement: 'At re-engagement following loss-to-follow-up (LTFU)',
+      advanced_hiv_deterioration: 'Advanced HIV disease or clinical deterioration',
+      pregnancy_postpartum_period: 'Pregnancy or postpartum period',
+      adolescence_transition: 'Adolescence or transition to adult care',
+      status_disclosure_events: 'HIV status disclosure-related events',
       disclosure_relationship_crisis: 'Following HIV status disclosure or domestic/relationship crises',
-      treatment_milestones_annual: 'At annual review / clinical milestone visits',
+      major_crises: 'Major family, social, or economic crises',
       other: otherSpecifyValues.q9_care_journey_points || 'Other Care Journey Points',
     };
     if (Array.isArray(answers.q9_care_journey_points)) {
       labels.q9_care_journey_points = answers.q9_care_journey_points.map((j: string) => journeyLabels[j] || j);
     }
 
-    // 10. Q11 Identification Approaches
+    // 10. Q11 Identification Approaches (supports v1.0.0 and v1.1.0)
     const approachLabels: Record<string, string> = {
+      assessment_by_doctor_or_counsellor: 'Assessment by Doctor/Counsellor',
+      structured_screening_tool: 'Routine use of a structured screening tool',
+      client_self_report_unsolicited: 'Client self-report or unsolicited disclosure',
+      no_routine_or_standardised_approach: 'No routine or standardised approach is in place',
       routine_clinical_enquiry_doctor: 'Routine clinical enquiry by a doctor',
-      assessment_by_art_counsellor: 'Structured psychosocial assessment by an ART Counsellor',
-      standardised_screening_tool: 'Standardised screening tool administered at triage',
-      patient_self_report_spontaneous: 'Spontaneous patient self-report of symptoms',
-      informal_observation: 'Informal observation of distress or behaviour during clinic visit',
-      referral_from_community_cadres: 'Referral/flag from community cadres (Care Coordinators, ORWs)',
-      family_caregiver_report: 'Report or concern raised by family member or caregiver',
+      assessment_by_art_counsellor: 'Assessment by an ART Counsellor',
+      routine_use_screening_tool: 'Routine use of a structured screening tool',
+      formal_psychiatric_assessment: 'Formal psychiatric or mental health assessment',
+      client_self_report: 'Client self-report or unsolicited disclosure',
+      concerns_when_apparent: 'Concerns are identified only when they become apparent',
+      no_routine_approach: 'No routine or standardised approach is in place',
       other: otherSpecifyValues.q11_identification_approaches || 'Other Approaches',
     };
     if (Array.isArray(answers.q11_identification_approaches)) {
@@ -333,27 +356,26 @@ export class LookupService {
     const toolLabels: Record<string, string> = {
       phq_2: 'PHQ-2',
       phq_9: 'PHQ-9',
+      gad_2: 'GAD-2',
       gad_7: 'GAD-7',
-      audit: 'AUDIT / AUDIT-C (Alcohol Use)',
-      dast_10: 'DAST-10 (Drug Abuse Screening)',
-      ghq_12: 'GHQ-12',
-      cess_d: 'CES-D',
-      cage: 'CAGE Questionnaire',
+      audit: 'AUDIT',
       srq_20: 'SRQ-20',
-      no_formal_tool_used: 'No formal standardised screening tool used',
+      ghq: 'GHQ',
+      none: 'None',
       other: otherSpecifyValues.q12_screening_tools || 'Other Screening Tools',
     };
     if (Array.isArray(answers.q12_screening_tools)) {
       labels.q12_screening_tools = answers.q12_screening_tools.map((t: string) => toolLabels[t] || t);
     }
 
-    // 12. Q14 Service Adequacy
+    // 12. Q14 Service Adequacy (supports v1.0.0 and v1.1.0)
     const adequacyLabels: Record<string, string> = {
-      very_adequate: 'Very adequate — fully meets patient needs',
-      adequate: 'Adequate — generally meets the needs of patients',
-      partially_adequate: 'Partially adequate — major service gaps remain',
-      inadequate: 'Inadequate — does not meet mental health needs',
-      completely_inadequate: 'Completely inadequate — no meaningful mental health services available',
+      adequate: 'Adequate',
+      inadequate: 'Inadequate',
+      no_services_available: 'No mental health services available',
+      dont_know: 'I don’t know',
+      highly_adequate: 'Highly adequate',
+      unable_to_assess: 'Unable to assess',
     };
     if (answers.q14_service_adequacy) {
       labels.q14_service_adequacy = adequacyLabels[answers.q14_service_adequacy] || String(answers.q14_service_adequacy);

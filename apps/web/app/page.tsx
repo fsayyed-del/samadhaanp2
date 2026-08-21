@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { FormLibrary } from '../components/FormLibrary';
 import { DraftService } from '../lib/drafts/draft-service';
-import { ArtCentreSurveyV1 } from '@aff/form-schema';
+import { LATEST_FORM_VERSION } from '@aff/form-schema';
 
 export default function HomePage() {
   const router = useRouter();
@@ -12,8 +12,8 @@ export default function HomePage() {
   const handleStartNewSurvey = async () => {
     try {
       const newDraft = await DraftService.createDraft(
-        ArtCentreSurveyV1.formId,
-        ArtCentreSurveyV1.version,
+        LATEST_FORM_VERSION.formId,
+        LATEST_FORM_VERSION.version,
         '2026.1.0',
       );
       router.push(`/survey/${newDraft.localId}`);

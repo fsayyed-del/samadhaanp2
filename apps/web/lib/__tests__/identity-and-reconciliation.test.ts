@@ -212,7 +212,7 @@ describe('Phase 7: Comprehensive Submission Identity & Revision Synchronization 
     expect(resolved.q4_role).toBe('ART Counsellor');
 
     expect(rawAnswers.q5_prevalence).toBe('very_common');
-    expect(resolved.q5_prevalence).toBe('Very common (81–100%)');
+    expect(resolved.q5_prevalence).toBe('Very common (More than 25%)');
 
     expect(resolved.q6_conditions).toEqual(['Depression', 'Anxiety or panic disorders']);
   });

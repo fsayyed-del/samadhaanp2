@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { FormRenderer } from '../../../components/survey/FormRenderer';
 import { DraftService } from '../../../lib/drafts/draft-service';
 import { SubmissionService } from '../../../lib/sync/submission-service';
-import { ArtCentreSurveyV1 } from '@aff/form-schema';
+import { getFormDefinition } from '@aff/form-schema';
 import type { DraftRecord } from '@aff/form-schema';
 
 export default function SurveySessionPage() {
@@ -96,9 +96,11 @@ export default function SurveySessionPage() {
     );
   }
 
+  const formDef = getFormDefinition(draft.formId, draft.formVersion);
+
   return (
     <FormRenderer
-      formDef={ArtCentreSurveyV1}
+      formDef={formDef}
       initialDraft={draft}
       isEditing={isEditing}
       editSubmissionId={editSubmissionId}
