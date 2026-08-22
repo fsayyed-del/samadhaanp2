@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@aff/contracts', '@aff/form-schema', '@aff/ui'],
-  outputFileTracingRoot: path.join(__dirname, '../../'),
+  outputFileTracingRoot: path.resolve(__dirname, '../..'),
   // Headers for PWA security and caching
   async headers() {
     return [
