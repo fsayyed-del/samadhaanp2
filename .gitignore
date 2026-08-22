@@ -25,6 +25,10 @@ out/
 *service-account*.json
 credentials*.json
 *.secret
+*.token
+*.dcm
+*.dicom
+*.pdf
 
 # Clasp / Google Apps Script Credentials - NEVER commit
 .clasprc.json

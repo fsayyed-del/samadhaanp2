@@ -16,9 +16,9 @@ export class LookupService {
       if (!existing || existing.data.version !== DefaultLookupDataset.version) {
         await db.lookupDatasets.put({
           id: recordKey,
-          datasetId: DefaultLookupDataset.datasetId,
-          version: DefaultLookupDataset.version,
-          publishedAt: DefaultLookupDataset.publishedAt,
+          datasetId: DefaultLookupDataset.datasetId || 'art-centres-national',
+          version: DefaultLookupDataset.version || '1.0.0',
+          publishedAt: DefaultLookupDataset.publishedAt || new Date().toISOString(),
           data: DefaultLookupDataset,
           downloadedAt: new Date().toISOString(),
         });
@@ -158,7 +158,7 @@ export class LookupService {
       ];
     }
 
-    let centres = dataset.artCentres.filter(
+    let centres = (dataset.artCentres || []).filter(
       (c) =>
         (c.districtId.toLowerCase() === targetDistrictId.toLowerCase() ||
           (matchedDistrict && c.districtId.toLowerCase() === matchedDistrict.id.toLowerCase()) ||
@@ -224,7 +224,7 @@ export class LookupService {
     // 3. ART Centre
     const artcVal = answers.q3_art_centre || otherSpecifyValues.q3_art_centre;
     if (artcVal) {
-      const match = dataset.artCentres.find((a) => a.id === artcVal || a.name === artcVal);
+      const match = (dataset.artCentres || []).find((a) => a.id === artcVal || a.name === artcVal);
       labels.q3_art_centre = match ? match.name : String(artcVal);
     }
 

@@ -90,26 +90,47 @@ describe('API Robustness & Resilience Suite (Part 2 Hardening)', () => {
   });
 
   it('3. Concurrency Burst: 10 concurrent submissions with identical Idempotency-Key yield 0 duplicate rows', async () => {
-    const submissionId = '99999999-9999-4999-8999-999999999999';
+    const caseId = '99999999-9999-4999-8999-999999999999';
     const idempotencyKey = 'idem-burst-concurrency-test-1';
 
     const payload = {
-      submissionId,
+      caseId,
       idempotencyKey,
-      formId: ArtCentreSurveyV1.formId,
-      formVersion: ArtCentreSurveyV1.version,
-      lookupDatasetVersion: '2026.1.0',
-      answers: validAnswers,
+      formVersion: '12',
       clientSubmittedAt: new Date().toISOString(),
+      payload: {
+        consent_obtained: 'yes',
+        Serial_Number: 999,
+        staff_name: 'Coordinator Tester',
+        screening_state: 'gujarat',
+        screening_district: 'ahmedabad',
+        facility_code: 'CJ',
+        facility_type: 'prison',
+        screening_date: '2026-08-22',
+        unique_id: 'GJAHCJ20260822999999',
+        inmate_name: 'Burst Concurrency Inmate',
+        inmate_type: 'under_trial',
+        father_husband_name: 'Father Name',
+        age: 35,
+        sex: 'male',
+        address_city: 'Ahmedabad',
+        address_country: 'india',
+        xray_result: 'NORMAL',
+        symptoms_10s: ['No_Symptomps'],
+        tb_past_history: 'no',
+        hiv_status: 'negative',
+      },
     };
 
     // Dispatch 10 parallel requests simultaneously
     const requests = Array.from({ length: 10 }).map(() =>
-      fetch(`${baseUrl}/v1/submissions`, {
+      fetch(`${baseUrl}/api/cases`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${makeMockJwt('user-burst-1', ['enumerator'])}`,
+          'x-user-id': 'coord-burst-1',
+          'x-user-role': 'coordinator',
+          'x-user-state': 'gujarat',
         },
         body: JSON.stringify(payload),
       }),
@@ -118,7 +139,7 @@ describe('API Robustness & Resilience Suite (Part 2 Hardening)', () => {
     const responses = await Promise.all(requests);
     const statusCodes = responses.map((r) => r.status);
 
-    // Every response must be either 201 (created) or 200 (duplicate canonical return)
+    // Every response must be 201 (created or idempotent cached return)
     for (const code of statusCodes) {
       expect([200, 201]).toContain(code);
     }
@@ -126,35 +147,52 @@ describe('API Robustness & Resilience Suite (Part 2 Hardening)', () => {
     // Exactly 1 submission row stored in database
     const stored = DatabaseClient.getSubmissions();
     expect(stored.length).toBe(1);
-    expect(stored[0].submissionId).toBe(submissionId);
+    expect(stored[0].caseId).toBe(caseId);
 
     // Exactly 1 export outbox job enqueued
     const jobs = DatabaseClient.getExportJobs();
     expect(jobs.length).toBe(1);
-    expect(jobs[0].submissionId).toBe(submissionId);
+    expect(jobs[0].caseId).toBe(caseId);
   });
 
   it('4. Rejects payloads exceeding size limits with 413 or 400', async () => {
-    // Huge payload exceeding 1MB body limit
     const hugeText = 'A'.repeat(1.5 * 1024 * 1024);
     const oversizePayload = {
-      submissionId: '88888888-8888-4888-8888-888888888888',
+      caseId: '88888888-8888-4888-8888-888888888888',
       idempotencyKey: 'idem-oversize-1',
-      formId: ArtCentreSurveyV1.formId,
-      formVersion: ArtCentreSurveyV1.version,
-      lookupDatasetVersion: '2026.1.0',
-      answers: {
-        ...validAnswers,
-        q19_rec1: hugeText,
-      },
+      formVersion: '12',
       clientSubmittedAt: new Date().toISOString(),
+      payload: {
+        consent_obtained: 'yes',
+        Serial_Number: 999,
+        staff_name: hugeText,
+        screening_state: 'gujarat',
+        screening_district: 'ahmedabad',
+        facility_code: 'CJ',
+        facility_type: 'prison',
+        screening_date: '2026-08-22',
+        unique_id: 'GJAHCJ20260822888888',
+        inmate_name: 'Oversize Inmate',
+        inmate_type: 'under_trial',
+        father_husband_name: 'Father',
+        age: 35,
+        sex: 'male',
+        address_city: 'Ahmedabad',
+        address_country: 'india',
+        xray_result: 'NORMAL',
+        symptoms_10s: ['No_Symptomps'],
+        tb_past_history: 'no',
+        hiv_status: 'negative',
+      },
     };
 
-    const res = await fetch(`${baseUrl}/v1/submissions`, {
+    const res = await fetch(`${baseUrl}/api/cases`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${makeMockJwt('user-burst-1', ['enumerator'])}`,
+        'x-user-id': 'coord-burst-1',
+        'x-user-role': 'coordinator',
+        'x-user-state': 'gujarat',
       },
       body: JSON.stringify(oversizePayload),
     });
