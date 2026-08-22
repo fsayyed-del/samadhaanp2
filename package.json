@@ -9,18 +9,12 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "turbo build && (mkdir -p apps/api/apps/web && cp -r apps/web/.next apps/api/apps/web/.next || true) && (cp -r apps/web/.next ./.next || true) && (cp -r apps/web/public ./public || true)",
+    "build": "turbo build",
     "dev": "turbo dev",
     "lint": "turbo lint",
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,css,md}\""
-  },
-  "dependencies": {
-    "next": "14.2.35",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "styled-jsx": "^5.1.1"
   },
   "devDependencies": {
     "@types/node": "^20.16.5",

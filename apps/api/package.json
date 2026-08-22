@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "bun --watch src/server.ts",
-    "build": "tsc && (mkdir -p apps/web && test -d ../web/.next && cp -r ../web/.next apps/web/.next || true) && (test -d ../web/.next && cp -r ../web/.next ./.next || true) && (mkdir -p node_modules && test -d ../../node_modules/.bun && cp -r ../../node_modules/.bun node_modules/.bun || true)",
+    "build": "tsc",
     "start": "bun dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
