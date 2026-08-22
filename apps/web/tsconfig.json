@@ -1,7 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -18,13 +22,33 @@
       }
     ],
     "paths": {
-      "@/*": ["./*"],
-      "@aff/ui": ["../../packages/ui/src/index.ts"],
-      "@aff/contracts": ["../../packages/contracts/src/index.ts"],
-      "@aff/form-schema": ["../../packages/form-schema/src/index.ts"],
-      "@aff/*": ["../../packages/*/src/index.ts"]
-    }
+      "@/*": [
+        "./*"
+      ],
+      "@aff/ui": [
+        "../../packages/ui/src/index.ts"
+      ],
+      "@aff/contracts": [
+        "../../packages/contracts/src/index.ts"
+      ],
+      "@aff/form-schema": [
+        "../../packages/form-schema/src/index.ts"
+      ],
+      "@aff/*": [
+        "../../packages/*/src/index.ts"
+      ]
+    },
+    "incremental": true
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", "**/*.test.ts", "lib/__tests__/**/*"]
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "**/*.test.ts",
+    "lib/__tests__/**/*"
+  ]
 }
