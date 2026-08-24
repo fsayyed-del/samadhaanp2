@@ -30,6 +30,19 @@ export default function SurveySessionPage() {
     SubmissionService.getQueueItem(targetId)
       .then((existingSubmission) => {
         if (existingSubmission) {
+          const isTb =
+            existingSubmission.formId === 'tb_screening_phase2' ||
+            existingSubmission.formId === 'tb-screening' ||
+            existingSubmission.formVersion === '12' ||
+            (existingSubmission.payload && (existingSubmission.payload as any).inmate_name !== undefined);
+
+          if (isTb) {
+            router.replace(
+              `/screening/new?edit=${encodeURIComponent(existingSubmission.submissionId || existingSubmission.localId)}`,
+            );
+            return;
+          }
+
           const editDraft: DraftRecord = {
             localId: existingSubmission.localId,
             formId: existingSubmission.formId,
@@ -53,6 +66,17 @@ export default function SurveySessionPage() {
         // 2. Otherwise check if it is an active in-progress draft
         return DraftService.getDraft(targetId).then((existingDraft) => {
           if (existingDraft) {
+            const isTb =
+              existingDraft.formId === 'tb_screening_phase2' ||
+              existingDraft.formId === 'tb-screening' ||
+              existingDraft.formVersion === '12' ||
+              (existingDraft.answers && (existingDraft.answers as any).inmate_name !== undefined);
+
+            if (isTb) {
+              router.replace(`/screening/new?edit=${encodeURIComponent(targetId)}`);
+              return;
+            }
+
             setDraft(existingDraft);
             setIsEditing(false);
           } else {

@@ -203,9 +203,15 @@ export function FormRenderer({
     }
   };
 
-  const currentSection = formDef.sections[currentSectionIndex]!;
+  const sections = formDef?.sections || [];
+  const currentSection = sections[currentSectionIndex] || {
+    id: 'section_fallback',
+    title: typeof formDef?.title === 'object' ? (formDef.title as any).en : formDef?.title || 'Survey',
+    description: '',
+    questions: [],
+  };
   const isFirstSection = currentSectionIndex === 0;
-  const isLastSection = currentSectionIndex === formDef.sections.length - 1;
+  const isLastSection = sections.length > 0 ? currentSectionIndex === sections.length - 1 : true;
 
   // Handle Section Validation & Progression
   const handleNextSection = () => {
@@ -307,7 +313,7 @@ export function FormRenderer({
   const executeSubmission = async (editReason?: string) => {
     // Full form server-grade client validation
     const formErrors = validateForm(
-      formDef.sections,
+      sections,
       draft.answers,
       draft.otherSpecifyValues,
     );
@@ -379,7 +385,7 @@ export function FormRenderer({
   }
 
   // Stepper step definitions
-  const stepperSteps = formDef.sections.map((s, idx) => ({
+  const stepperSteps = sections.map((s, idx) => ({
     id: s.id,
     title: s.title,
     isCompleted: idx < currentSectionIndex || isReviewMode,
@@ -393,7 +399,7 @@ export function FormRenderer({
     });
   }
 
-  const effectiveStepIndex = isReviewMode ? formDef.sections.length : currentSectionIndex;
+  const effectiveStepIndex = isReviewMode ? sections.length : currentSectionIndex;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -448,8 +454,8 @@ export function FormRenderer({
           currentStepIndex={effectiveStepIndex}
           onStepClick={(idx) => {
             if (idx < currentSectionIndex || isReviewMode) {
-              setIsReviewMode(idx === formDef.sections.length);
-              setCurrentSectionIndex(Math.min(idx, formDef.sections.length - 1));
+              setIsReviewMode(idx === sections.length);
+              setCurrentSectionIndex(Math.min(idx, sections.length - 1));
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }
           }}
@@ -469,7 +475,7 @@ export function FormRenderer({
             </p>
           </div>
 
-          {formDef.sections.map((section, idx) => (
+          {sections.map((section, idx) => (
             <ReviewSection
               key={section.id}
               section={section}
@@ -495,7 +501,7 @@ export function FormRenderer({
           {/* Section Heading Card */}
           <div className="p-5 sm:p-6 rounded-xl bg-white border border-[hsl(215,18%,86%)] shadow-xs space-y-1">
             <span className="text-xs font-bold text-[hsl(210,80%,45%)] tracking-wider uppercase">
-              Section {currentSectionIndex + 1} of {formDef.sections.length}
+              Section {currentSectionIndex + 1} of {sections.length}
             </span>
             <h2 className="text-lg sm:text-xl font-bold text-[hsl(220,15%,15%)]">
               {currentSection.title}
@@ -522,7 +528,7 @@ export function FormRenderer({
               if (q.carryForwardFrom) {
                 const sourceQ =
                   currentSection.questions.find((sq) => sq.id === q.carryForwardFrom) ||
-                  formDef.sections.flatMap((s) => s.questions).find((sq) => sq.id === q.carryForwardFrom);
+                  sections.flatMap((s) => s.questions).find((sq) => sq.id === q.carryForwardFrom);
                 const sourceOptions = sourceQ?.options || [];
                 carriedIds = getCarryForwardOptions(q, draft.answers);
                 const extraOptions = (q.options || []).filter(

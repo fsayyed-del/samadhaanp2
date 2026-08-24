@@ -65,7 +65,17 @@ export function SyncCentre() {
 
 
   const handleEditSubmission = (item: SubmissionQueueItem) => {
-    router.push(`/survey/edit-${item.submissionId}`);
+    const isTbScreening =
+      item.formId === 'tb_screening_phase2' ||
+      item.formId === 'tb-screening' ||
+      item.formVersion === '12' ||
+      (item.payload && (item.payload as any).inmate_name !== undefined);
+
+    if (isTbScreening) {
+      router.push(`/screening/new?edit=${encodeURIComponent(item.submissionId || item.localId)}`);
+    } else {
+      router.push(`/survey/edit-${encodeURIComponent(item.submissionId || item.localId)}`);
+    }
   };
 
   const handleCopyId = async (id: string) => {

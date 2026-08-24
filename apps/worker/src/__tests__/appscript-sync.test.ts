@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, it, expect } from 'vitest';
 import { GoogleSheetsAdapter } from '../sheets-adapter';
 
 describe('GoogleSheetsAdapter - Apps Script Webhook Suite', () => {

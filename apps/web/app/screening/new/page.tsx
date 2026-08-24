@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useState, useEffect, useMemo, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   TBScreeningSurveyV12,
   TB_CHOICE_LISTS,
@@ -12,13 +12,18 @@ import type { UserRole } from '@aff/contracts';
 import { Header } from '../../../components/layout/Header';
 import { db } from '../../../lib/db/database';
 
-export default function NewScreeningPage() {
+function ScreeningFormInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const editId = searchParams.get('edit');
+
   const [role, setRole] = useState<UserRole>('coordinator');
   const [lang, setLang] = useState<SupportedLanguage>('en');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<string | null>(null);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [existingRecord, setExistingRecord] = useState<any>(null);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -63,6 +68,71 @@ export default function NewScreeningPage() {
     remarks: '',
   });
 
+  // Load existing record for editing if edit query param is present
+  useEffect(() => {
+    if (!editId) return;
+
+    const loadEditRecord = async () => {
+      try {
+        const item =
+          (await db.submissionQueue.get(editId)) ||
+          (await db.submissionQueue.where('submissionId').equals(editId).first());
+
+        if (item && item.payload) {
+          const p = item.payload as any;
+          setExistingRecord(item);
+          setIsEditing(true);
+          setFormData((prev) => ({
+            ...prev,
+            consent_obtained: p.consent_obtained || 'yes',
+            Serial_Number: p.Serial_Number || 1,
+            staff_name: p.staff_name || 'Prison Coordinator',
+            screening_state: p.screening_state || 'gujarat',
+            screening_district: p.screening_district || 'ahmedabad',
+            screening_district_other: p.screening_district_other || '',
+            facility_code: p.facility_code || 'CJ',
+            facility_type: p.facility_type || 'prison',
+            screening_date: p.screening_date || new Date().toISOString().split('T')[0],
+            
+            inmate_name: p.inmate_name || '',
+            inmate_type: p.inmate_type || 'under_trial',
+            inmate_type_other: p.inmate_type_other || '',
+            father_husband_name: p.father_husband_name || '',
+            date_of_birth: p.date_of_birth || '',
+            age: p.age !== undefined ? Number(p.age) : 32,
+            sex: p.sex || 'male',
+            contact_number: p.contact_number || '',
+            contact_skip_reason: p.contact_skip_reason || '',
+            
+            address_block_house: p.address_block_house || '',
+            address_street: p.address_street || '',
+            address_city: p.address_city || 'Ahmedabad',
+            address_country: p.address_country || 'india',
+            address_state: p.address_state || 'gujarat',
+            address_district: p.address_district || 'ahmedabad',
+            address_district_other: p.address_district_other || '',
+            address_state_foreign: p.address_state_foreign || '',
+            address_district_foreign: p.address_district_foreign || '',
+            address_pin_code: p.address_pin_code || '',
+            
+            xray_result: p.xray_result || 'NORMAL',
+            symptoms_10s: Array.isArray(p.symptoms_10s) && p.symptoms_10s.length > 0 ? p.symptoms_10s : ['No_Symptomps'],
+            tb_past_history: p.tb_past_history || 'no',
+            
+            hiv_status: p.hiv_status || 'negative',
+            art_status_at_referral: p.art_status_at_referral || '',
+            art_number: p.art_number || '',
+            remarks: p.remarks || '',
+          }));
+        }
+      } catch (err) {
+        console.error('[NewScreeningPage] Error loading record for edit:', err);
+      }
+    };
+
+    loadEditRecord();
+  }, [editId]);
+
   // Calculate live Unique ID
   const calculatedUniqueId = useMemo(() => {
     return calculateUniqueId(
@@ -85,7 +155,7 @@ export default function NewScreeningPage() {
 
   // Duplicate Check on Inmate Name Change
   useEffect(() => {
-    if (!formData.inmate_name || formData.inmate_name.length < 3) {
+    if (!formData.inmate_name || formData.inmate_name.length < 3 || isEditing) {
       setDuplicateWarning(null);
       return;
     }
@@ -111,10 +181,12 @@ export default function NewScreeningPage() {
       }
     }, 400);
     return () => clearTimeout(timer);
-  }, [formData.inmate_name, formData.father_husband_name, formData.screening_district]);
+  }, [formData.inmate_name, formData.father_husband_name, formData.screening_district, isEditing]);
 
-  // Auto-save draft locally in IndexedDB
+  // Auto-save draft locally in IndexedDB (only when creating a new record)
   useEffect(() => {
+    if (isEditing) return;
+
     const saveDraft = async () => {
       try {
         await db.drafts.put({
@@ -133,7 +205,7 @@ export default function NewScreeningPage() {
       }
     };
     saveDraft();
-  }, [formData]);
+  }, [formData, isEditing]);
 
   const handleSymptomToggle = (symptomId: string) => {
     let updated: string[];
@@ -154,10 +226,12 @@ export default function NewScreeningPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    setSubmitStatus('Saving record...');
+    setSubmitStatus(isEditing ? 'Saving amended record...' : 'Saving record...');
 
-    const caseId = crypto.randomUUID();
-    const idempotencyKey = `coord-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+    const caseId = existingRecord ? existingRecord.submissionId : crypto.randomUUID();
+    const idempotencyKey = existingRecord
+      ? `amend-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
+      : `coord-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
 
     const casePayload = {
       caseId,
@@ -205,24 +279,38 @@ export default function NewScreeningPage() {
     };
 
     try {
-      // 1. Save in local outbox queue first (Offline-First Guarantee)
-      await db.submissionQueue.put({
-        localId: caseId,
-        submissionId: caseId,
-        idempotencyKey,
-        formId: 'tb_screening_phase2',
-        formVersion: '12',
-        lookupDatasetVersion: '2026.1',
-        payload: casePayload.payload as any,
-        status: 'ready_to_sync',
-        serverStatus: 'pending',
-        sheetsStatus: 'pending',
-        retryCount: 0,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
+      if (isEditing && existingRecord) {
+        // Update existing record with bumped revision
+        const nextRev = (existingRecord.revisionNumber || 1) + 1;
+        await db.submissionQueue.update(existingRecord.localId, {
+          payload: casePayload.payload as any,
+          revisionNumber: nextRev,
+          status: 'ready_to_sync',
+          serverStatus: 'pending',
+          sheetsStatus: 'pending',
+          lastEditedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+      } else {
+        // Save new record
+        await db.submissionQueue.put({
+          localId: caseId,
+          submissionId: caseId,
+          idempotencyKey,
+          formId: 'tb_screening_phase2',
+          formVersion: '12',
+          lookupDatasetVersion: '2026.1',
+          payload: casePayload.payload as any,
+          status: 'ready_to_sync',
+          serverStatus: 'pending',
+          sheetsStatus: 'pending',
+          retryCount: 0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+      }
 
-      // 2. Attempt direct API sync if online
+      // Attempt direct API sync if online
       if (navigator.onLine) {
         const res = await fetch('/api/cases', {
           method: 'POST',
@@ -235,13 +323,14 @@ export default function NewScreeningPage() {
           body: JSON.stringify(casePayload),
         });
 
+        const targetLocalId = existingRecord ? existingRecord.localId : caseId;
         if (res.ok) {
-          await db.submissionQueue.update(caseId, {
+          await db.submissionQueue.update(targetLocalId, {
             status: 'synced',
             serverStatus: 'accepted',
             updatedAt: new Date().toISOString(),
           });
-          setSubmitStatus('Saved securely and synced with server!');
+          setSubmitStatus(isEditing ? 'Amended record saved securely and synced!' : 'Saved securely and synced with server!');
         } else {
           setSubmitStatus('Saved on this device (waiting to be sent to server).');
         }
@@ -249,14 +338,13 @@ export default function NewScreeningPage() {
         setSubmitStatus('Saved on this device (offline mode).');
       }
 
-      // Clear draft and redirect
       setTimeout(() => {
-        router.push('/');
+        router.push('/sync');
       }, 1200);
     } catch {
       setSubmitStatus('Saved on this device. Will sync automatically when connection restores.');
       setTimeout(() => {
-        router.push('/');
+        router.push('/sync');
       }, 1500);
     } finally {
       setIsSubmitting(false);
@@ -283,14 +371,16 @@ export default function NewScreeningPage() {
         {/* Banner */}
         <div className="bg-white border border-slate-200 rounded-xl p-4 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-1 rounded border border-blue-200">
-              Phase 1 Screening Form
+            <span className={`text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded border ${isEditing ? 'text-amber-800 bg-amber-50 border-amber-200' : 'text-blue-700 bg-blue-50 border-blue-200'}`}>
+              {isEditing ? `Amending Submission • Rev ${(existingRecord?.revisionNumber || 1) + 1}` : 'Phase 1 Screening Form'}
             </span>
             <h1 className="text-xl font-extrabold text-slate-900 mt-2">
-              TB Screening & Case Registration
+              {isEditing ? 'Amend Screening Record' : 'TB Screening & Case Registration'}
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Prison Coordinator & Peer Volunteer Single-Page Entry • Form Version 12
+              {isEditing
+                ? `Updating canonical record ${existingRecord?.submissionId || ''} with full audit history`
+                : 'Prison Coordinator & Peer Volunteer Single-Page Entry • Form Version 12'}
             </p>
           </div>
 
@@ -722,7 +812,7 @@ export default function NewScreeningPage() {
               {submitStatus ? (
                 <span className="font-semibold text-blue-700">{submitStatus}</span>
               ) : (
-                <span>Auto-saving draft locally</span>
+                <span>{isEditing ? 'Editing existing record' : 'Auto-saving draft locally'}</span>
               )}
             </div>
 
@@ -731,11 +821,29 @@ export default function NewScreeningPage() {
               disabled={isSubmitting}
               className="px-6 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition-all disabled:opacity-50 touch-target"
             >
-              {isSubmitting ? 'Saving...' : 'Submit Phase 1 Record'}
+              {isSubmitting
+                ? 'Saving...'
+                : isEditing
+                  ? `Save Amendment (Rev ${(existingRecord?.revisionNumber || 1) + 1})`
+                  : 'Submit Phase 1 Record'}
             </button>
           </div>
         </form>
       </main>
     </div>
+  );
+}
+
+export default function NewScreeningPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F7F9FC] flex items-center justify-center text-xs font-semibold text-slate-500">
+          Loading screening record...
+        </div>
+      }
+    >
+      <ScreeningFormInner />
+    </Suspense>
   );
 }

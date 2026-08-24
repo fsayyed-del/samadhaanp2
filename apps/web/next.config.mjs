@@ -8,7 +8,9 @@ const __dirname = path.dirname(__filename);
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ['@aff/contracts', '@aff/form-schema', '@aff/ui'],
-  outputFileTracingRoot: path.resolve(__dirname, '../..'),
+  experimental: {
+    outputFileTracingRoot: path.resolve(__dirname, '../..'),
+  },
   // Headers for PWA security and caching
   async headers() {
     return [
@@ -37,11 +39,13 @@ const nextConfig = {
     ];
   },
   async rewrites() {
-    const backendUrl = process.env.BACKEND_API_URL || 'https://samadhaanp2.duckdns.org';
+    if (!process.env.BACKEND_API_URL) {
+      return [];
+    }
     return [
       {
         source: '/api/:path*',
-        destination: `${backendUrl}/api/:path*`,
+        destination: `${process.env.BACKEND_API_URL}/api/:path*`,
       },
     ];
   },
