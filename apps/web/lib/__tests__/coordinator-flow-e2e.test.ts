@@ -92,7 +92,7 @@ describe('Coordinator Flow & Scoped Submissions Lifecycle Suite', () => {
 
     expect(editResult.success).toBe(true);
     expect(editResult.recordVersion).toBe(2);
-    expect(editResult.caseRecord.age).toBe(37);
+    expect(editResult.caseRecord?.age).toBe(37);
 
     // Verify audit revisions in PostgreSQL
     const revs = await PostgresService.query(

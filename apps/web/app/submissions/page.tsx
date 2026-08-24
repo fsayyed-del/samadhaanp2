@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Header } from '../../components/layout/Header';
-import { formatStateDisplayName } from '../../lib/server/db';
+import { formatStateDisplayName } from '../../lib/utils/state-utils';
 
 interface SubmittedItem {
   caseId: string;

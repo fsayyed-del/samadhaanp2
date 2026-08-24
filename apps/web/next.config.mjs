@@ -10,6 +10,21 @@ const nextConfig = {
   transpilePackages: ['@aff/contracts', '@aff/form-schema', '@aff/ui'],
   experimental: {
     outputFileTracingRoot: path.resolve(__dirname, '../..'),
+    serverComponentsExternalPackages: ['pg', 'pg-connection-string'],
+  },
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+        net: false,
+        tls: false,
+        dns: false,
+        crypto: false,
+        'pg-native': false,
+      };
+    }
+    return config;
   },
   // Headers for PWA security and caching
   async headers() {
