@@ -1,7 +1,7 @@
 {
-  "name": "Alliance Field Forms",
-  "short_name": "FieldForms",
-  "description": "Offline-first survey platform for ART Centre health assessments",
+  "name": "TB HHXR Phase 2",
+  "short_name": "TB HHXR",
+  "description": "Offline-first survey platform for TB Handheld X-Ray and Active Case Finding screening assessments",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#fbfaf8",

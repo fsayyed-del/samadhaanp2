@@ -54,10 +54,10 @@ export default function FormsPage() {
               {/* Title & Subtitle */}
               <div>
                 <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                  Mental Health Care for PLHIV - Need Assessment
+                  TB Handheld X-Ray & Symptom Screening
                 </h1>
                 <p className="text-xs text-slate-500 mt-1 max-w-xl">
-                  Authoritative digital assessment instrument for ART Centre Medical Officers and Counsellors across India.
+                  Authoritative digital assessment instrument for TB Handheld X-Ray (HHXR) Screening and Active Case Finding across India.
                 </p>
               </div>
 
@@ -149,7 +149,7 @@ export default function FormsPage() {
 
       {/* Subtle Footer */}
       <footer className="text-center text-[10px] text-slate-400 py-6">
-        Mental Health Care for PLHIV - Need Assessment • ART Centre Survey Platform
+        TB Handheld X-Ray (HHXR) Screening • TB HHXR Phase 2
       </footer>
     </div>
   );

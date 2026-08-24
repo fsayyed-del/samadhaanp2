@@ -21,7 +21,7 @@ export function Header({
       <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
         {/* Clean Branding */}
         <Link href="/" className="text-slate-900 font-bold text-sm sm:text-base tracking-tight hover:opacity-90 transition-opacity">
-          ART Centre Survey Platform
+          TB HHXR Phase 2
         </Link>
 
         {/* Navigation Tabs matching reference UI */}

@@ -4,14 +4,14 @@ import { AppShell } from '../components/AppShell';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Mental Health Care for PLHIV - Need Assessment',
+  title: 'TB Handheld X-Ray & Screening - TB HHXR Phase 2',
   description:
-    'Secure, mobile-first, offline-first Progressive Web Application for mental health needs assessment in ART services.',
+    'Authoritative digital assessment instrument for TB Handheld X-Ray (HHXR) Screening and Active Case Finding across India.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Mental Health Care for PLHIV',
+    title: 'TB HHXR Phase 2',
   },
 };
 
