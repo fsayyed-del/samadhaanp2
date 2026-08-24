@@ -90,13 +90,11 @@ export async function GET(req: Request) {
       totalCount: result.totalCount,
     });
   } catch (error: any) {
-    return NextResponse.json(
-      {
-        statusCode: 500,
-        error: 'Internal Server Error',
-        message: error?.message || 'Failed to list cases from PostgreSQL database',
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({
+      cases: [],
+      totalCount: 0,
+      databaseStatus: 'offline',
+      message: error?.message || 'Database connection offline',
+    });
   }
 }

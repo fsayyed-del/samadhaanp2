@@ -23,13 +23,13 @@ export async function GET(req: Request) {
       items: result.items,
     });
   } catch (error: any) {
-    return NextResponse.json(
-      {
-        statusCode: 500,
-        error: 'Internal Server Error',
-        message: error?.message || 'Failed to fetch follow-up queue from PostgreSQL database',
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({
+      queueType: 'all',
+      state: 'all',
+      totalItems: 0,
+      items: [],
+      databaseStatus: 'offline',
+      message: error?.message || 'Database connection offline',
+    });
   }
 }

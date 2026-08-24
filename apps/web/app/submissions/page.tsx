@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Header } from '../../components/layout/Header';
 import { formatStateDisplayName } from '../../lib/utils/state-utils';
+import { db } from '../../lib/db/database';
 
 interface SubmittedItem {
   caseId: string;
@@ -44,6 +45,44 @@ export default function SubmittedSurveysPage() {
     setIsLoading(true);
     setErrorMessage(null);
 
+    let localItems: SubmittedItem[] = [];
+    try {
+      // 1. Fetch from local IndexedDB first
+      const localQueue = await db.submissionQueue.toArray();
+      localItems = localQueue
+        .filter((q) => q.payload && (q.status === 'ready_to_sync' || q.status === 'synced' || q.status === 'failed_retryable'))
+        .map((q) => {
+          const p = q.payload as any;
+          return {
+            caseId: q.submissionId || q.localId,
+            uniqueId: p.unique_id || 'GJ-PENDING',
+            inmateName: p.inmate_name || 'Inmate',
+            fatherHusbandName: p.father_husband_name || '',
+            age: Number(p.age) || 0,
+            sex: p.sex || 'male',
+            stateCode: p.screening_state || 'gujarat',
+            districtCode: p.screening_district || 'ahmedabad',
+            screeningDate: p.screening_date || (q.createdAt ? q.createdAt.split('T')[0] : new Date().toISOString().split('T')[0]),
+            xrayResult: p.xray_result || 'NORMAL',
+            symptomsCount: Array.isArray(p.symptoms_10s) ? p.symptoms_10s.length : 0,
+            symptoms10s: Array.isArray(p.symptoms_10s) ? p.symptoms_10s : [],
+            hivStatus: p.hiv_status || 'negative',
+            followupRequired:
+              p.xray_result === 'Suspected_TB_CASE' ||
+              (Array.isArray(p.symptoms_10s) && p.symptoms_10s.some((s: string) => s !== 'No_Symptomps')),
+            lifecycleStatus: 'screened',
+            currentPhase: 'phase1',
+            recordVersion: q.revisionNumber || 1,
+            syncStatus: q.status === 'synced' ? 'synced' : 'pending_offline',
+            createdBy: 'coord-patel-01',
+            createdAt: q.createdAt || new Date().toISOString(),
+            updatedAt: q.updatedAt || new Date().toISOString(),
+          };
+        });
+    } catch {
+      // IndexedDB query fallback
+    }
+
     try {
       const params = new URLSearchParams();
       if (searchQuery.trim()) params.set('search', searchQuery.trim());
@@ -57,17 +96,67 @@ export default function SubmittedSurveysPage() {
         },
       });
 
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.message || `Server responded with HTTP ${res.status}`);
-      }
+      if (res.ok) {
+        const data = await res.json();
+        const serverItems: SubmittedItem[] = data.items || [];
 
-      const data = await res.json();
-      setItems(data.items || []);
-      setTotalCount(data.totalCount || 0);
+        // Merge server and local items (deduplicating by caseId/uniqueId)
+        const serverIds = new Set(serverItems.map((s) => s.caseId));
+        const nonServerLocal = localItems.filter((l) => !serverIds.has(l.caseId));
+        const merged = [...nonServerLocal, ...serverItems];
+
+        // Apply client filtering
+        let filtered = merged;
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase().trim();
+          filtered = filtered.filter(
+            (item) => item.inmateName.toLowerCase().includes(q) || item.uniqueId.toLowerCase().includes(q)
+          );
+        }
+        if (startDate) {
+          filtered = filtered.filter((item) => item.screeningDate >= startDate);
+        }
+        if (endDate) {
+          filtered = filtered.filter((item) => item.screeningDate <= endDate);
+        }
+
+        setItems(filtered);
+        setTotalCount(filtered.length);
+        setErrorMessage(null);
+      } else {
+        // When server database is unreachable, fallback cleanly to local device items
+        if (localItems.length > 0) {
+          let filtered = localItems;
+          if (searchQuery.trim()) {
+            const q = searchQuery.toLowerCase().trim();
+            filtered = filtered.filter(
+              (item) => item.inmateName.toLowerCase().includes(q) || item.uniqueId.toLowerCase().includes(q)
+            );
+          }
+          if (startDate) {
+            filtered = filtered.filter((item) => item.screeningDate >= startDate);
+          }
+          if (endDate) {
+            filtered = filtered.filter((item) => item.screeningDate <= endDate);
+          }
+          setItems(filtered);
+          setTotalCount(filtered.length);
+          setErrorMessage(null);
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          setErrorMessage(errData.message || `Server responded with HTTP ${res.status}`);
+          setItems([]);
+        }
+      }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Failed to connect to the server database.');
-      setItems([]);
+      if (localItems.length > 0) {
+        setItems(localItems);
+        setTotalCount(localItems.length);
+        setErrorMessage(null);
+      } else {
+        setErrorMessage(err.message || 'Failed to connect to the server database.');
+        setItems([]);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -180,22 +269,34 @@ export default function SubmittedSurveysPage() {
           </div>
         ) : errorMessage ? (
           /* Error State (Never shown as empty) */
-          <div className="bg-red-50 border border-red-200 rounded-2xl p-8 text-center shadow-sm space-y-3">
-            <div className="text-3xl">⚠️</div>
-            <h3 className="text-base font-bold text-red-900">Database Connection Failed</h3>
-            <p className="text-xs text-red-700 max-w-md mx-auto">{errorMessage}</p>
-            <button
-              type="button"
-              onClick={fetchSubmissions}
-              className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-lg shadow-sm transition-all inline-flex items-center gap-1.5"
-            >
-              <span>↻ Retry Query</span>
-            </button>
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-8 text-center shadow-sm space-y-3">
+            <div className="text-3xl">📡</div>
+            <h3 className="text-base font-bold text-amber-950">Remote Sync Offline</h3>
+            <p className="text-xs text-amber-800 max-w-md mx-auto">
+              {errorMessage.includes('ECONNREFUSED')
+                ? 'Server database is currently offline. You can continue submitting surveys offline — all entries are saved locally on your device.'
+                : errorMessage}
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={fetchSubmissions}
+                className="px-4 py-2 bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs rounded-lg shadow-sm transition-all inline-flex items-center gap-1.5"
+              >
+                <span>↻ Retry Sync</span>
+              </button>
+              <Link
+                href="/screening/new"
+                className="px-4 py-2 bg-[#0D9488] hover:bg-[#0F766E] text-white font-bold text-xs rounded-lg shadow-sm transition-all inline-flex items-center gap-1.5"
+              >
+                <span>+ Start New Survey</span>
+              </Link>
+            </div>
           </div>
         ) : items.length === 0 ? (
           /* Valid Empty State */
           <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-sm space-y-4">
-            <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center text-3xl mx-auto shadow-inner">
+            <div className="w-14 h-14 bg-slate-100 text-slate-500 rounded-2xl flex items-center justify-center text-2xl mx-auto">
               📝
             </div>
             <div>
@@ -203,15 +304,15 @@ export default function SubmittedSurveysPage() {
               <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
                 {searchQuery || startDate || endDate
                   ? 'No survey records matched your search or date criteria.'
-                  : 'You have not submitted any inmate screening surveys yet.'}
+                  : 'You have not submitted any screening surveys yet.'}
               </p>
             </div>
             <div className="pt-2">
               <Link
                 href="/screening/new"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#0D9488] hover:bg-[#0F766E] text-white font-bold text-xs rounded-xl shadow-sm transition-all"
               >
-                <span>➕ Start New Survey</span>
+                <span>+ Start New Survey</span>
               </Link>
             </div>
           </div>

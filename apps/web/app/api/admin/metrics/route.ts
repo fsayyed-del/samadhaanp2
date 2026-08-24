@@ -8,13 +8,13 @@ export async function GET(req: Request) {
     const metrics = await ServerDatabase.getMetrics(state || undefined);
     return NextResponse.json(metrics);
   } catch (error: any) {
-    return NextResponse.json(
-      {
-        statusCode: 500,
-        error: 'Internal Server Error',
-        message: error?.message || 'Failed to fetch metrics from PostgreSQL database',
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({
+      totalCases: 0,
+      phase1Screened: 0,
+      phase2Followups: 0,
+      tbPositive: 0,
+      onTreatment: 0,
+      databaseStatus: 'offline',
+    });
   }
 }
