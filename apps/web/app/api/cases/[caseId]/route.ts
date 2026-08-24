@@ -47,12 +47,42 @@ export async function PATCH(
     const { caseId } = params;
     const body = await req.json();
     const headers = req.headers;
-    const userId = headers.get('x-user-id') || 'spm-officer-1';
-    const userRole = headers.get('x-user-role') || 'spm_me';
+    const userId = headers.get('x-user-id') || 'coord-field-officer';
+    const userRole = headers.get('x-user-role') || 'coordinator';
+    const displayName = headers.get('x-user-name') || 'Field Officer';
 
+    // If this is a Phase 1 survey amendment from a coordinator
+    if (body.inmate_name || body.inmateName || body.mode === 'phase1') {
+      const result = await ServerDatabase.updateCasePhase1(caseId, body, {
+        id: userId,
+        displayName,
+        role: userRole,
+      });
+
+      if (!result.success) {
+        return NextResponse.json(
+          {
+            statusCode: 404,
+            error: 'Not Found',
+            code: 'CASE_NOT_FOUND',
+            message: `Case ${caseId} not found in database.`,
+          },
+          { status: 404 }
+        );
+      }
+
+      return NextResponse.json({
+        caseId,
+        recordVersion: result.recordVersion,
+        caseRecord: result.caseRecord,
+        message: 'Survey record amended successfully and saved to PostgreSQL with audit revision.',
+      });
+    }
+
+    // Otherwise, Phase 2 clinical follow-up update
     const result = await ServerDatabase.updateFollowUp(caseId, body, {
       id: userId,
-      displayName: 'SPM / M&E Officer',
+      displayName: displayName || 'SPM / M&E Officer',
       role: userRole,
     });
 
@@ -91,7 +121,7 @@ export async function PATCH(
       {
         statusCode: 500,
         error: 'Internal Server Error',
-        message: error?.message || 'Failed to update follow-up in database',
+        message: error?.message || 'Failed to update case in database',
       },
       { status: 500 }
     );

@@ -2,11 +2,9 @@
 
 import React, { useState } from 'react';
 import type { SupportedLanguage } from '@aff/form-schema';
-import type { UserRole } from '@aff/contracts';
 import { Header } from '../../components/layout/Header';
 
 export default function SheetsSyncPage() {
-  const [role, setRole] = useState<UserRole>('spm_me');
   const [lang, setLang] = useState<SupportedLanguage>('en');
   const [stateCode, setStateCode] = useState('gujarat');
   const [sheetId, setSheetId] = useState('1A2B3C4D_Gujarat_TB_Register_2026');
@@ -48,8 +46,8 @@ export default function SheetsSyncPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': 'spm-officer-1',
-          'x-user-role': role,
+          'x-user-id': 'admin-delhi-01',
+          'x-user-role': 'administrator',
           'x-user-state': stateCode,
         },
         body: JSON.stringify({
@@ -76,10 +74,6 @@ export default function SheetsSyncPage() {
 
   const handleApprove = async () => {
     if (!stagedBatch) return;
-    if (role === 'coordinator') {
-      alert('Forbidden: Only SPM / M&E or Platform Administrator can approve Sheet import batches.');
-      return;
-    }
 
     setLoading(true);
     try {
@@ -87,8 +81,8 @@ export default function SheetsSyncPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': 'spm-officer-1',
-          'x-user-role': role,
+          'x-user-id': 'admin-delhi-01',
+          'x-user-role': 'administrator',
           'x-user-state': stateCode,
         },
       });
@@ -110,7 +104,7 @@ export default function SheetsSyncPage() {
 
   return (
     <div className="min-h-screen bg-[#F7F9FC]">
-      <Header activeRole={role} onRoleChange={setRole} activeLanguage={lang} onLanguageChange={setLang} />
+      <Header activeRole="administrator" activeLanguage={lang} onLanguageChange={setLang} />
 
       <main className="max-w-6xl mx-auto px-4 py-6">
         <div className="bg-white border border-slate-200 rounded-xl p-5 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
@@ -182,19 +176,13 @@ export default function SheetsSyncPage() {
                 </div>
               </div>
 
-              {role === 'coordinator' ? (
-                <div className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-300 rounded px-3 py-1.5">
-                  Coordinators cannot approve imports. SPM / M&E approval required.
-                </div>
-              ) : (
-                <button
-                  onClick={handleApprove}
-                  disabled={loading || stagedBatch.status === 'approved'}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow transition-all disabled:opacity-50"
-                >
-                  {stagedBatch.status === 'approved' ? '✓ Batch Approved' : 'Approve & Commit to Database'}
-                </button>
-              )}
+              <button
+                onClick={handleApprove}
+                disabled={loading || stagedBatch.status === 'approved'}
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow transition-all disabled:opacity-50"
+              >
+                {stagedBatch.status === 'approved' ? '✓ Batch Approved' : 'Approve & Commit to Database'}
+              </button>
             </div>
 
             <div className="overflow-x-auto">

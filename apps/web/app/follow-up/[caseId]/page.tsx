@@ -4,14 +4,12 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import type { SupportedLanguage } from '@aff/form-schema';
-import type { UserRole } from '@aff/contracts';
 import { Header } from '../../../components/layout/Header';
 
 export default function FollowUpCaseEditorPage() {
   const params = useParams();
   const caseId = params.caseId as string;
 
-  const [role, setRole] = useState<UserRole>('spm_me');
   const [lang, setLang] = useState<SupportedLanguage>('en');
   const [loading, setLoading] = useState<boolean>(true);
   const [caseData, setCaseData] = useState<any>(null);
@@ -55,7 +53,7 @@ export default function FollowUpCaseEditorPage() {
       const res = await fetch(`/api/cases/${caseId}`, {
         headers: {
           'x-user-id': 'spm-officer-1',
-          'x-user-role': role,
+          'x-user-role': 'spm_me',
         },
       });
 
@@ -113,7 +111,7 @@ export default function FollowUpCaseEditorPage() {
         headers: {
           'Content-Type': 'application/json',
           'x-user-id': 'spm-officer-1',
-          'x-user-role': role,
+          'x-user-role': 'spm_me',
         },
         body: JSON.stringify({
           caseId,
@@ -171,7 +169,7 @@ export default function FollowUpCaseEditorPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F7F9FC]">
-        <Header activeRole={role} onRoleChange={setRole} activeLanguage={lang} onLanguageChange={setLang} />
+        <Header activeRole="spm_me" activeLanguage={lang} onLanguageChange={setLang} />
         <div className="max-w-4xl mx-auto px-4 py-12 text-center text-xs font-semibold text-slate-500">
           Loading case details...
         </div>
@@ -185,7 +183,7 @@ export default function FollowUpCaseEditorPage() {
 
   return (
     <div className="min-h-screen bg-[#F7F9FC]">
-      <Header activeRole={role} onRoleChange={setRole} activeLanguage={lang} onLanguageChange={setLang} />
+      <Header activeRole="spm_me" activeLanguage={lang} onLanguageChange={setLang} />
 
       <main className="max-w-5xl mx-auto px-4 py-6">
         {/* Breadcrumb & Case Header */}

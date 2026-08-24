@@ -4,8 +4,6 @@ import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Header } from '../../../components/layout/Header';
-import type { SupportedLanguage } from '@aff/form-schema';
-import type { UserRole } from '@aff/contracts';
 
 function ConfirmationContent() {
   const searchParams = useSearchParams();
@@ -18,22 +16,14 @@ function ConfirmationContent() {
   const synced = searchParams.get('synced') === 'true';
   const submittedAt = searchParams.get('submittedAt') || new Date().toLocaleString();
 
-  const [role, setRole] = React.useState<UserRole>('coordinator');
-  const [lang, setLang] = React.useState<SupportedLanguage>('en');
-
   return (
-    <div className="min-h-screen bg-[#F7F9FC]">
-      <Header
-        activeRole={role}
-        onRoleChange={setRole}
-        activeLanguage={lang}
-        onLanguageChange={setLang}
-      />
+    <div className="min-h-screen bg-[#F8FAFC]">
+      <Header activeRole="coordinator" />
 
       <main className="max-w-3xl mx-auto px-4 py-10">
         {/* Success Card */}
         <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm text-center">
-          {/* Animated Success Badge */}
+          {/* Success Badge */}
           <div className="w-16 h-16 bg-emerald-100 border-2 border-emerald-300 rounded-full flex items-center justify-center mx-auto text-3xl mb-4 shadow-sm text-emerald-700">
             ✓
           </div>
@@ -47,7 +37,7 @@ function ConfirmationContent() {
           </h1>
 
           <p className="text-sm text-slate-600 mt-1 max-w-lg mx-auto">
-            The TB screening record has been validated, assigned an authoritative Unique ID, and stored in the Samadhaan Phase 2 database.
+            The TB screening record has been validated, assigned an authoritative Unique ID, and persisted to the PostgreSQL database.
           </p>
 
           {/* Key Reference Details Box */}
@@ -105,7 +95,7 @@ function ConfirmationContent() {
                 <div className="mt-0.5">
                   {followup ? (
                     <span className="inline-flex px-2 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                      ⚠️ Symptomatic / Phase 2 Follow-up Required
+                      ⚠️ Symptomatic / Follow-up Required
                     </span>
                   ) : (
                     <span className="inline-flex px-2 py-0.5 rounded text-xs font-bold bg-slate-100 text-slate-700">
@@ -121,27 +111,18 @@ function ConfirmationContent() {
             </div>
           </div>
 
-          {/* Action Buttons */}
+          {/* Action Buttons: Links directly to Submitted Surveys and Start Next Screening */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-            {followup ? (
-              <Link
-                href={`/follow-up/${caseId}`}
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5"
-              >
-                🩺 Open in Follow-up Workspace →
-              </Link>
-            ) : null}
-
             <Link
-              href="/cases"
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs border border-slate-300 transition-all flex items-center justify-center gap-1.5"
+              href="/submissions"
+              className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5"
             >
-              📋 View All Submitted Cases
+              📋 View Submitted Surveys
             </Link>
 
             <Link
               href="/screening/new"
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5"
+              className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5"
             >
               ➕ Start Next Screening
             </Link>
@@ -156,7 +137,7 @@ export default function ConfirmationPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#F7F9FC] flex items-center justify-center text-xs font-semibold text-slate-500">
+        <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center text-xs font-semibold text-slate-500">
           Loading submission details...
         </div>
       }

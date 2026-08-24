@@ -8,7 +8,6 @@ import {
   calculateUniqueId,
   type SupportedLanguage,
 } from '@aff/form-schema';
-import type { UserRole } from '@aff/contracts';
 import { Header } from '../../../components/layout/Header';
 import { db } from '../../../lib/db/database';
 
@@ -17,7 +16,6 @@ function ScreeningFormInner() {
   const searchParams = useSearchParams();
   const editId = searchParams.get('edit');
 
-  const [role, setRole] = useState<UserRole>('coordinator');
   const [lang, setLang] = useState<SupportedLanguage>('en');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<string | null>(null);
@@ -74,13 +72,29 @@ function ScreeningFormInner() {
 
     const loadEditRecord = async () => {
       try {
+        let p: any = null;
         const item =
           (await db.submissionQueue.get(editId)) ||
           (await db.submissionQueue.where('submissionId').equals(editId).first());
 
         if (item && item.payload) {
-          const p = item.payload as any;
+          p = item.payload as any;
           setExistingRecord(item);
+        } else {
+          // Attempt fetching directly from server database
+          const res = await fetch(`/api/cases/${editId}`);
+          if (res.ok) {
+            const data = await res.json();
+            p = data.phase1;
+            setExistingRecord({
+              localId: editId,
+              submissionId: editId,
+              revisionNumber: data.case?.recordVersion || 1,
+            });
+          }
+        }
+
+        if (p) {
           setIsEditing(true);
           setFormData((prev) => ({
             ...prev,
@@ -314,15 +328,22 @@ function ScreeningFormInner() {
       // Attempt direct API sync if online
       if (navigator.onLine) {
         try {
-          const res = await fetch('/api/cases', {
-            method: 'POST',
+          const targetUrl = isEditing && existingRecord?.submissionId ? `/api/cases/${existingRecord.submissionId}` : '/api/cases';
+          const method = isEditing && existingRecord?.submissionId ? 'PATCH' : 'POST';
+          const bodyPayload = isEditing && existingRecord?.submissionId
+            ? { ...casePayload.payload, mode: 'phase1', editReason: 'Coordinator amended survey record' }
+            : casePayload;
+
+          const res = await fetch(targetUrl, {
+            method,
             headers: {
               'Content-Type': 'application/json',
-              'x-user-id': 'coord-field-officer',
-              'x-user-role': role,
+              'x-user-id': 'coord-patel-01',
+              'x-user-role': 'coordinator',
               'x-user-state': formData.screening_state,
+              'x-user-name': formData.staff_name || 'Prison Coordinator',
             },
-            body: JSON.stringify(casePayload),
+            body: JSON.stringify(bodyPayload),
           });
 
           const targetLocalId = existingRecord ? existingRecord.localId : caseId;
@@ -388,8 +409,7 @@ function ScreeningFormInner() {
   return (
     <div className="min-h-screen bg-[#F7F9FC]">
       <Header
-        activeRole={role}
-        onRoleChange={setRole}
+        activeRole="coordinator"
         activeLanguage={lang}
         onLanguageChange={setLang}
       />

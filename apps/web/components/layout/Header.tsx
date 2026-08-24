@@ -8,15 +8,13 @@ import type { UserRole } from '@aff/contracts';
 import { db } from '../../lib/db/database';
 
 export function Header({
-  activeRole,
-  onRoleChange,
-  activeLanguage,
+  activeRole = 'coordinator',
+  activeLanguage = 'en',
   onLanguageChange,
 }: {
-  activeRole: UserRole;
-  onRoleChange: (role: UserRole) => void;
-  activeLanguage: SupportedLanguage;
-  onLanguageChange: (lang: SupportedLanguage) => void;
+  activeRole?: UserRole;
+  activeLanguage?: SupportedLanguage;
+  onLanguageChange?: (lang: SupportedLanguage) => void;
 }) {
   const pathname = usePathname();
   const [isOnline, setIsOnline] = useState(true);
@@ -48,128 +46,117 @@ export function Header({
     };
   }, []);
 
+  const isSpm = activeRole === 'spm_me';
+  const isAdmin = activeRole === 'administrator';
+
   return (
-    <header className="sticky-context-bar shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-sm">
+      <div className="max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between gap-4">
         {/* Brand & Context */}
         <div className="flex items-center gap-3">
           <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-lg shadow-sm">
+            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-black text-base shadow-sm">
               S2
             </div>
             <div>
-              <div className="text-sm font-bold tracking-tight text-slate-900 flex items-center gap-1.5">
+              <div className="text-sm font-black tracking-tight text-slate-900 flex items-center gap-1.5">
                 Samadhaan Phase 2
-                <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                  TB Closed Settings
+                <span className="text-[10px] uppercase font-bold px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                  TB Screening
                 </span>
               </div>
-              <div className="text-xs text-slate-500 font-medium">National TB Elimination Program</div>
+              <div className="text-[11px] text-slate-500 font-medium">National TB Elimination Program</div>
             </div>
           </Link>
         </div>
 
         {/* Primary Role Navigation */}
-        <nav className="flex items-center gap-1 text-xs font-semibold">
+        <nav className="flex items-center gap-1.5 text-xs font-bold">
+          {/* 1. Forms (Accessible to All) */}
           <Link
             href="/"
-            className={`px-3 py-1.5 rounded-md transition-colors ${
-              pathname === '/' ? 'bg-slate-100 text-blue-700 font-bold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            className={`px-3 py-1.5 rounded-lg transition-colors ${
+              pathname === '/' || pathname === '/forms'
+                ? 'bg-blue-50 text-blue-700 font-black'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
           >
-            Overview
+            Forms
           </Link>
 
+          {/* 2. Submitted Surveys (Accessible to All) */}
           <Link
-            href="/cases"
-            className={`px-3 py-1.5 rounded-md transition-colors ${
-              pathname.startsWith('/cases') ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            href="/submissions"
+            className={`px-3 py-1.5 rounded-lg transition-colors ${
+              pathname.startsWith('/submissions')
+                ? 'bg-blue-50 text-blue-700 font-black'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
             }`}
           >
-            All Cases
+            Submitted Surveys
           </Link>
 
-          {(activeRole === 'coordinator' || activeRole === 'administrator') && (
+          {/* 3. Protected "All Records" (Only for SPM / M&E and Administrator) */}
+          {(isSpm || isAdmin) && (
             <Link
-              href="/screening/new"
-              className={`px-3 py-1.5 rounded-md transition-colors ${
-                pathname.startsWith('/screening') ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              href="/cases"
+              className={`px-3 py-1.5 rounded-lg transition-colors ${
+                pathname.startsWith('/cases') || pathname.startsWith('/follow-up')
+                  ? 'bg-teal-50 text-teal-700 font-black'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
-              + New Screening (Phase 1)
+              All Records
             </Link>
           )}
 
-          {(activeRole === 'spm_me' || activeRole === 'administrator') && (
-            <Link
-              href="/follow-up"
-              className={`px-3 py-1.5 rounded-md transition-colors ${
-                pathname.startsWith('/follow-up') ? 'bg-teal-50 text-teal-700 font-bold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              Follow-up Queue (Phase 2)
-            </Link>
-          )}
-
-          {(activeRole === 'spm_me' || activeRole === 'administrator') && (
+          {/* 4. Administration (Only for Administrator) */}
+          {isAdmin && (
             <Link
               href="/sheets"
-              className={`px-3 py-1.5 rounded-md transition-colors ${
-                pathname.startsWith('/sheets') ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+              className={`px-3 py-1.5 rounded-lg transition-colors ${
+                pathname.startsWith('/sheets') || pathname.startsWith('/admin')
+                  ? 'bg-slate-100 text-slate-900 font-black'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
               }`}
             >
-              Sheet Imports
+              Administration
             </Link>
           )}
         </nav>
 
-        {/* Controls: Role Selector, Language, Online Status */}
-        <div className="flex items-center gap-2.5">
-          {/* Language Switcher */}
-          <select
-            value={activeLanguage}
-            onChange={(e) => onLanguageChange(e.target.value as SupportedLanguage)}
-            className="text-xs font-medium bg-white border border-slate-300 rounded px-2 py-1 text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            title="Select Language"
-          >
-            <option value="en">English</option>
-            <option value="hi">हिंदी (Hindi)</option>
-            <option value="gu">ગુજરાતી (Gujarati)</option>
-            <option value="mr">मराठी (Marathi)</option>
-          </select>
-
-          {/* Active Operational Role Switcher */}
-          <div className="flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded px-2 py-1 text-xs">
-            <span className="text-slate-500 font-medium hidden sm:inline">Role:</span>
+        {/* Connectivity & Outbox Badge */}
+        <div className="flex items-center gap-2">
+          {/* Language Switcher if supported */}
+          {onLanguageChange && (
             <select
-              value={activeRole}
-              onChange={(e) => onRoleChange(e.target.value as UserRole)}
-              className="bg-transparent font-semibold text-slate-800 text-xs focus:outline-none cursor-pointer"
+              value={activeLanguage}
+              onChange={(e) => onLanguageChange(e.target.value as SupportedLanguage)}
+              className="text-xs font-medium bg-slate-50 border border-slate-200 rounded px-2 py-1 text-slate-700 focus:outline-none"
+              title="Language"
             >
-              <option value="coordinator">Prison Coordinator / Peer Volunteer</option>
-              <option value="spm_me">SPM / M&E</option>
-              <option value="administrator">National Administrator</option>
-              <option value="reporting_viewer">Reporting Viewer</option>
+              <option value="en">English</option>
+              <option value="hi">हिंदी</option>
+              <option value="gu">ગુજરાતી</option>
+              <option value="mr">मराठी</option>
             </select>
-          </div>
+          )}
 
-          {/* Connectivity & Outbox Badge */}
-          <div className="flex items-center gap-1 text-xs font-medium">
-            <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'
-              }`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-              {isOnline ? 'Online' : 'Offline'}
+          {/* Network & Outbox Status */}
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+              isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'
+            }`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+            {isOnline ? 'Online' : 'Offline'}
+          </span>
+
+          {pendingCount > 0 && (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-black bg-blue-100 text-blue-800 border border-blue-200" title="Saved offline — waiting to sync">
+              {pendingCount} unsynced
             </span>
-
-            {pendingCount > 0 && (
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800" title="Records waiting to sync">
-                {pendingCount} outbox
-              </span>
-            )}
-          </div>
+          )}
         </div>
       </div>
     </header>

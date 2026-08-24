@@ -3,12 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import type { SupportedLanguage } from '@aff/form-schema';
-import type { UserRole } from '@aff/contracts';
 import { Header } from '../../components/layout/Header';
 import { CaseDetailDrawer } from '../../components/cases/CaseDetailDrawer';
 
 export default function AllCasesPage() {
-  const [role, setRole] = useState<UserRole>('coordinator');
   const [lang, setLang] = useState<SupportedLanguage>('en');
 
   // Filter States
@@ -45,8 +43,8 @@ export default function AllCasesPage() {
 
       const res = await fetch(`/api/cases?${params.toString()}`, {
         headers: {
-          'x-user-id': 'active-session-user',
-          'x-user-role': role,
+          'x-user-id': 'spm-sharma-01',
+          'x-user-role': 'spm_me',
         },
       });
 
@@ -78,8 +76,7 @@ export default function AllCasesPage() {
   return (
     <div className="min-h-screen bg-[#F7F9FC]">
       <Header
-        activeRole={role}
-        onRoleChange={setRole}
+        activeRole="spm_me"
         activeLanguage={lang}
         onLanguageChange={setLang}
       />

@@ -459,8 +459,184 @@ export class PersistentDatabase {
 
     return {
       cases: res.rows.map(this.mapRowToCase),
-      totalCount: countRes.rows[0].total,
+      totalCount: countRes.rows[0]?.total || 0,
     };
+  }
+
+  /**
+   * List submissions filtered strictly to the authenticated coordinator.
+   */
+  static async listCoordinatorSubmissions(options: {
+    userId: string;
+    search?: string;
+    startDate?: string;
+    endDate?: string;
+    limit?: number;
+    offset?: number;
+  }) {
+    const params: any[] = [options.userId];
+    let query = `SELECT * FROM cases WHERE (created_by = $1 OR updated_by = $1)`;
+
+    if (options.search && options.search.trim()) {
+      params.push(`%${options.search.trim()}%`);
+      query += ` AND (
+        inmate_name ILIKE $${params.length} OR 
+        unique_id ILIKE $${params.length} OR 
+        state_code ILIKE $${params.length} OR 
+        district_code ILIKE $${params.length}
+      )`;
+    }
+
+    if (options.startDate) {
+      params.push(options.startDate);
+      query += ` AND screening_date >= $${params.length}::date`;
+    }
+
+    if (options.endDate) {
+      params.push(options.endDate);
+      query += ` AND screening_date <= $${params.length}::date`;
+    }
+
+    query += ` ORDER BY created_at DESC`;
+
+    const limit = options.limit || 50;
+    const offset = options.offset || 0;
+    params.push(limit, offset);
+    query += ` LIMIT $${params.length - 1} OFFSET $${params.length}`;
+
+    const res = await PostgresService.query(query, params);
+
+    const countParams: any[] = [options.userId];
+    let countQuery = `SELECT COUNT(*)::int as total FROM cases WHERE (created_by = $1 OR updated_by = $1)`;
+    if (options.search && options.search.trim()) {
+      countParams.push(`%${options.search.trim()}%`);
+      countQuery += ` AND (
+        inmate_name ILIKE $${countParams.length} OR 
+        unique_id ILIKE $${countParams.length} OR 
+        state_code ILIKE $${countParams.length} OR 
+        district_code ILIKE $${countParams.length}
+      )`;
+    }
+    if (options.startDate) {
+      countParams.push(options.startDate);
+      countQuery += ` AND screening_date >= $${countParams.length}::date`;
+    }
+    if (options.endDate) {
+      countParams.push(options.endDate);
+      countQuery += ` AND screening_date <= $${countParams.length}::date`;
+    }
+    const countRes = await PostgresService.query(countQuery, countParams);
+
+    return {
+      cases: res.rows.map(this.mapRowToCase),
+      totalCount: countRes.rows[0]?.total || 0,
+    };
+  }
+
+  /**
+   * Update Phase 1 screening survey record and create audit revision.
+   */
+  static async updateCasePhase1(
+    caseId: string,
+    payload: any,
+    user: { id: string; displayName?: string; role?: string }
+  ) {
+    return PostgresService.transaction(async (client) => {
+      const existingRes = await client.query(`SELECT * FROM cases WHERE case_id = $1`, [caseId]);
+      if (existingRes.rows.length === 0) {
+        return { success: false, notFound: true };
+      }
+      const existing = existingRes.rows[0];
+      const nextVersion = existing.record_version + 1;
+      const now = new Date().toISOString();
+
+      const symptoms10s = Array.isArray(payload.symptoms_10s)
+        ? payload.symptoms_10s
+        : Array.isArray(payload.symptoms10s)
+        ? payload.symptoms10s
+        : existing.symptoms_10s;
+
+      const xrayResult = payload.xray_result || payload.xrayResult || existing.xray_result;
+      const tbPastHistory = payload.tb_past_history || payload.tbPastHistory || existing.tb_past_history;
+      const isSymptomatic = symptoms10s.length > 0 && !symptoms10s.includes('No_Symptomps');
+      const followupRequired = xrayResult === 'Suspected_TB_CASE' || isSymptomatic || tbPastHistory === 'yes';
+      const lifecycleStatus = followupRequired ? 'followup_required' : 'screening_submitted';
+      const currentPhase = followupRequired ? 'phase2' : 'phase1';
+
+      const updateQuery = `
+        UPDATE cases SET
+          inmate_name = COALESCE($1, inmate_name),
+          inmate_type = COALESCE($2, inmate_type),
+          father_husband_name = COALESCE($3, father_husband_name),
+          age = COALESCE($4, age),
+          sex = COALESCE($5, sex),
+          contact_number = COALESCE($6, contact_number),
+          address_city = COALESCE($7, address_city),
+          screening_date = COALESCE($8, screening_date),
+          xray_result = $9,
+          symptoms_10s = $10,
+          tb_past_history = $11,
+          hiv_status = COALESCE($12, hiv_status),
+          followup_required = $13,
+          lifecycle_status = $14,
+          current_phase = $15,
+          remarks = COALESCE($16, remarks),
+          record_version = $17,
+          updated_by = $18,
+          updated_at = $19
+        WHERE case_id = $20
+        RETURNING *;
+      `;
+
+      const updateValues = [
+        payload.inmate_name || payload.inmateName || null,
+        payload.inmate_type || payload.inmateType || null,
+        payload.father_husband_name || payload.fatherHusbandName || null,
+        payload.age ? Number(payload.age) : null,
+        payload.sex || null,
+        payload.contact_number || payload.contactNumber || null,
+        payload.address_city || payload.addressCity || null,
+        payload.screening_date || payload.screeningDate || null,
+        xrayResult,
+        JSON.stringify(symptoms10s),
+        tbPastHistory,
+        payload.hiv_status || payload.hivStatus || null,
+        followupRequired,
+        lifecycleStatus,
+        currentPhase,
+        payload.remarks || null,
+        nextVersion,
+        user.id,
+        now,
+        caseId,
+      ];
+
+      const updateRes = await client.query(updateQuery, updateValues);
+      const updatedCase = this.mapRowToCase(updateRes.rows[0]);
+
+      // Insert Audit Revision
+      await client.query(
+        `INSERT INTO audit_revisions (
+          case_id, revision_number, actor_id, actor_name, source, edit_reason, changed_fields, created_at
+        ) VALUES ($1, $2, $3, $4, 'web_pwa', $5, $6, $7)`,
+        [
+          caseId,
+          nextVersion,
+          user.id,
+          user.displayName || 'Coordinator Staff',
+          payload.editReason || 'Amended Phase 1 screening survey record',
+          JSON.stringify(payload),
+          now,
+        ]
+      );
+
+      return {
+        success: true,
+        notFound: false,
+        caseRecord: updatedCase,
+        recordVersion: nextVersion,
+      };
+    });
   }
 
   /**

@@ -3,12 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import type { SupportedLanguage } from '@aff/form-schema';
-import type { UserRole } from '@aff/contracts';
 import { Header } from '../../components/layout/Header';
 import { CaseDetailDrawer } from '../../components/cases/CaseDetailDrawer';
 
 export default function FollowUpQueuePage() {
-  const [role, setRole] = useState<UserRole>('spm_me');
   const [lang, setLang] = useState<SupportedLanguage>('en');
 
   // Filter States
@@ -44,13 +42,13 @@ export default function FollowUpQueuePage() {
       const res = await fetch(`/api/follow-up/queue?${params.toString()}`, {
         headers: {
           'x-user-id': 'spm-officer-1',
-          'x-user-role': role,
+          'x-user-role': 'spm_me',
           'x-user-state': stateFilter,
         },
       });
 
       if (res.status === 401 || res.status === 403) {
-        setAuthError(`Authorization Denied: Your role (${role}) cannot access follow-up records for state: ${stateFilter}.`);
+        setAuthError(`Authorization Denied: SPM / M&E role cannot access follow-up records for state: ${stateFilter}.`);
         setItems([]);
         return;
       }
@@ -80,8 +78,7 @@ export default function FollowUpQueuePage() {
   return (
     <div className="min-h-screen bg-[#F7F9FC]">
       <Header
-        activeRole={role}
-        onRoleChange={setRole}
+        activeRole="spm_me"
         activeLanguage={lang}
         onLanguageChange={setLang}
       />

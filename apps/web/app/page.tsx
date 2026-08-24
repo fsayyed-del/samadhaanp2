@@ -1,180 +1,67 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import Link from 'next/link';
-import type { SupportedLanguage } from '@aff/form-schema';
-import type { UserRole } from '@aff/contracts';
 import { Header } from '../components/layout/Header';
-import { MyRecentSubmissions } from '../components/coordinator/MyRecentSubmissions';
-import { db } from '../lib/db/database';
 
-export default function HomePage() {
-  const [role, setRole] = useState<UserRole>('coordinator');
-  const [lang, setLang] = useState<SupportedLanguage>('en');
-  const [draftCount, setDraftCount] = useState<number>(0);
-  const [queueCount, setQueueCount] = useState<number>(0);
-  const [metrics, setMetrics] = useState<{
-    totalCases: number;
-    phase1Only: number;
-    phase2Active: number;
-    casesClosed: number;
-    followupRequired: number;
-  }>({
-    totalCases: 0,
-    phase1Only: 0,
-    phase2Active: 0,
-    casesClosed: 0,
-    followupRequired: 0,
-  });
-
-  useEffect(() => {
-    const loadStats = async () => {
-      try {
-        const drafts = await db.drafts.count();
-        setDraftCount(drafts);
-        const queue = await db.submissionQueue.where('status').equals('ready_to_sync').count();
-        setQueueCount(queue);
-
-        // Fetch live server metrics
-        const res = await fetch('/api/admin/metrics', {
-          headers: {
-            'x-user-id': 'admin-user',
-            'x-user-role': 'administrator',
-          },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setMetrics(data);
-        }
-      } catch {
-        // Fallback for offline mode
-      }
-    };
-    loadStats();
-  }, []);
-
+export default function FormsPage() {
   return (
-    <div className="min-h-screen bg-[#F7F9FC]">
-      <Header
-        activeRole={role}
-        onRoleChange={setRole}
-        activeLanguage={lang}
-        onLanguageChange={setLang}
-      />
+    <div className="min-h-screen bg-[#F8FAFC]">
+      <Header activeRole="coordinator" />
 
-      <main className="max-w-6xl mx-auto px-4 py-8">
-        {/* Hero Section */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 mb-8 shadow-sm">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold uppercase tracking-wider mb-3">
-              <span>🇮🇳 National TB Elimination Program</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Samadhaan Phase 2
+      <main className="max-w-3xl mx-auto px-4 py-16 sm:py-24">
+        {/* Simplified Forms Container */}
+        <div className="text-center space-y-8">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-50 border border-blue-200 px-3.5 py-1.5 rounded-full inline-block mb-3">
+              Prison Screening & Case Detection
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              Active Screening Forms
             </h1>
-            <p className="text-slate-600 text-sm mt-2 leading-relaxed">
-              Offline-first case management for TB screening, X-ray evaluation, sputum testing, diagnosis, treatment initiation, and outcome tracking in closed settings.
+            <p className="text-slate-600 text-sm sm:text-base mt-2 max-w-lg mx-auto">
+              Initiate new TB screening surveys for inmates and individuals in closed settings.
             </p>
           </div>
 
-          {/* Quick Action Matrix Based on Current Active Role */}
-          <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {/* Prominent Action Only: START NEW SURVEY */}
+          <div className="max-w-xl mx-auto">
             <Link
-              href="/cases"
-              className="p-5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 shadow-sm transition-all group flex flex-col justify-between"
+              href="/screening/new"
+              className="group block p-8 sm:p-10 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-xl hover:shadow-2xl transition-all transform hover:-translate-y-0.5 border border-blue-500 text-left relative overflow-hidden"
             >
-              <div>
-                <div className="text-2xl mb-2">📋</div>
-                <h3 className="font-bold text-base text-slate-900">All Cases Registry</h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Search and inspect all submitted Phase 1 and Phase 2 records across closed settings.
-                </p>
+              <div className="relative z-10 flex items-center justify-between gap-4">
+                <div className="space-y-2">
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/20 text-white text-xs font-bold uppercase tracking-wider">
+                    <span>Phase 1 Screening Form</span>
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2">
+                    START NEW SURVEY
+                  </h2>
+                  <p className="text-blue-100 text-xs sm:text-sm max-w-md">
+                    Register inmate demographics, capture 10S TB symptom checklist, and record X-ray findings.
+                  </p>
+                </div>
+
+                <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-3xl group-hover:scale-110 transition-transform flex-shrink-0 shadow-inner">
+                  ➕
+                </div>
               </div>
-              <div className="mt-4 text-xs font-bold text-blue-700 group-hover:underline flex items-center gap-1">
-                Open Master Registry →
-              </div>
+
+              {/* Decorative Accent */}
+              <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-white/10 rounded-full blur-2xl pointer-events-none" />
             </Link>
-
-            {role === 'coordinator' || role === 'administrator' ? (
-              <Link
-                href="/screening/new"
-                className="p-5 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-md transition-all group flex flex-col justify-between"
-              >
-                <div>
-                  <div className="text-2xl mb-2">➕</div>
-                  <h3 className="font-bold text-base text-white">Start New Screening (Phase 1)</h3>
-                  <p className="text-xs text-blue-100 mt-1">
-                    Register inmate, record 10S symptoms, X-ray result, and calculate Unique ID.
-                  </p>
-                </div>
-                <div className="mt-4 text-xs font-bold text-blue-200 group-hover:text-white flex items-center gap-1">
-                  Open Screening Form →
-                </div>
-              </Link>
-            ) : null}
-
-            {role === 'spm_me' || role === 'administrator' ? (
-              <Link
-                href="/follow-up"
-                className="p-5 rounded-xl bg-gradient-to-br from-teal-700 to-teal-800 hover:from-teal-800 hover:to-teal-900 text-white shadow-md transition-all group flex flex-col justify-between"
-              >
-                <div>
-                  <div className="text-2xl mb-2">🩺</div>
-                  <h3 className="font-bold text-base text-white">Follow-up Workspace (Phase 2)</h3>
-                  <p className="text-xs text-teal-100 mt-1">
-                    Manage sputum collection, CBNAAT test results, ATT start, and outcomes.
-                  </p>
-                </div>
-                <div className="mt-4 text-xs font-bold text-teal-200 group-hover:text-white flex items-center gap-1">
-                  Open Clinical Queue →
-                </div>
-              </Link>
-            ) : null}
-          </div>
-        </div>
-
-        {/* Operational Overview Metrics */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-            <div className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Total Cases Screened</div>
-            <div className="text-2xl font-black text-slate-900 mt-1">{metrics.totalCases || 0}</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Phase 1 Records</div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-            <div className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Follow-up Required</div>
-            <div className="text-2xl font-black text-amber-700 mt-1">{metrics.followupRequired || 0}</div>
-            <div className="text-[11px] text-amber-600 mt-0.5">Symptomatic / X-Ray Suspected</div>
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-            <div className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Active in Follow-up</div>
-            <div className="text-2xl font-black text-teal-700 mt-1">{metrics.phase2Active || 0}</div>
-            <div className="text-[11px] text-teal-600 mt-0.5">Phase 2 Workspace</div>
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-            <div className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Cases Closed / Completed</div>
-            <div className="text-2xl font-black text-emerald-700 mt-1">{metrics.casesClosed || 0}</div>
-            <div className="text-[11px] text-emerald-600 mt-0.5">Structured Final Outcome</div>
-          </div>
-        </div>
-
-        {/* My Recent Submissions Panel */}
-        <div className="mb-8">
-          <MyRecentSubmissions />
-        </div>
-
-        {/* Local Storage & Device Offline Health Banner */}
-        <div className="bg-slate-100 border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            <span className="font-semibold text-slate-800">
-              IndexedDB Local Storage: <span className="font-bold text-slate-900">{draftCount} Drafts</span> • <span className="font-bold text-slate-900">{queueCount} Pending Sync Items</span>
-            </span>
-          </div>
-          <div className="text-slate-500 font-medium">
-            All fieldwork entries are stored transactionally on-device and auto-sync when connected.
+          {/* Direct link to Submitted Surveys */}
+          <div className="pt-2">
+            <Link
+              href="/submissions"
+              className="inline-flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-blue-700 transition-colors"
+            >
+              <span>📋 View your past submitted surveys</span>
+              <span>→</span>
+            </Link>
           </div>
         </div>
       </main>
