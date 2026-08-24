@@ -80,6 +80,15 @@ export function Header({
             Overview
           </Link>
 
+          <Link
+            href="/cases"
+            className={`px-3 py-1.5 rounded-md transition-colors ${
+              pathname.startsWith('/cases') ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+            }`}
+          >
+            All Cases
+          </Link>
+
           {(activeRole === 'coordinator' || activeRole === 'administrator') && (
             <Link
               href="/screening/new"

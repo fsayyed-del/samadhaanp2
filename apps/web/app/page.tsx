@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { SupportedLanguage } from '@aff/form-schema';
 import type { UserRole } from '@aff/contracts';
 import { Header } from '../components/layout/Header';
+import { MyRecentSubmissions } from '../components/coordinator/MyRecentSubmissions';
 import { db } from '../lib/db/database';
 
 export default function HomePage() {
@@ -78,13 +79,29 @@ export default function HomePage() {
 
           {/* Quick Action Matrix Based on Current Active Role */}
           <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <Link
+              href="/cases"
+              className="p-5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 shadow-sm transition-all group flex flex-col justify-between"
+            >
+              <div>
+                <div className="text-2xl mb-2">📋</div>
+                <h3 className="font-bold text-base text-slate-900">All Cases Registry</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Search and inspect all submitted Phase 1 and Phase 2 records across closed settings.
+                </p>
+              </div>
+              <div className="mt-4 text-xs font-bold text-blue-700 group-hover:underline flex items-center gap-1">
+                Open Master Registry →
+              </div>
+            </Link>
+
             {role === 'coordinator' || role === 'administrator' ? (
               <Link
                 href="/screening/new"
                 className="p-5 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-md transition-all group flex flex-col justify-between"
               >
                 <div>
-                  <div className="text-2xl mb-2">📋</div>
+                  <div className="text-2xl mb-2">➕</div>
                   <h3 className="font-bold text-base text-white">Start New Screening (Phase 1)</h3>
                   <p className="text-xs text-blue-100 mt-1">
                     Register inmate, record 10S symptoms, X-ray result, and calculate Unique ID.
@@ -110,24 +127,6 @@ export default function HomePage() {
                 </div>
                 <div className="mt-4 text-xs font-bold text-teal-200 group-hover:text-white flex items-center gap-1">
                   Open Clinical Queue →
-                </div>
-              </Link>
-            ) : null}
-
-            {role === 'spm_me' || role === 'administrator' ? (
-              <Link
-                href="/sheets"
-                className="p-5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 shadow-sm transition-all group flex flex-col justify-between"
-              >
-                <div>
-                  <div className="text-2xl mb-2">📊</div>
-                  <h3 className="font-bold text-base text-slate-900">Google Sheets Bridge</h3>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Stage and approve incoming state spreadsheet changes via Import Inbox.
-                  </p>
-                </div>
-                <div className="mt-4 text-xs font-bold text-blue-700 group-hover:underline flex items-center gap-1">
-                  Review Import Batches →
                 </div>
               </Link>
             ) : null}
@@ -159,6 +158,11 @@ export default function HomePage() {
             <div className="text-2xl font-black text-emerald-700 mt-1">{metrics.casesClosed || 0}</div>
             <div className="text-[11px] text-emerald-600 mt-0.5">Structured Final Outcome</div>
           </div>
+        </div>
+
+        {/* My Recent Submissions Panel */}
+        <div className="mb-8">
+          <MyRecentSubmissions />
         </div>
 
         {/* Local Storage & Device Offline Health Banner */}

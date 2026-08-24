@@ -310,42 +310,65 @@ function ScreeningFormInner() {
         });
       }
 
+      let isSynced = false;
       // Attempt direct API sync if online
       if (navigator.onLine) {
-        const res = await fetch('/api/cases', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-user-id': 'coord-field-officer',
-            'x-user-role': role,
-            'x-user-state': formData.screening_state,
-          },
-          body: JSON.stringify(casePayload),
-        });
-
-        const targetLocalId = existingRecord ? existingRecord.localId : caseId;
-        if (res.ok) {
-          await db.submissionQueue.update(targetLocalId, {
-            status: 'synced',
-            serverStatus: 'accepted',
-            updatedAt: new Date().toISOString(),
+        try {
+          const res = await fetch('/api/cases', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-user-id': 'coord-field-officer',
+              'x-user-role': role,
+              'x-user-state': formData.screening_state,
+            },
+            body: JSON.stringify(casePayload),
           });
-          setSubmitStatus(isEditing ? 'Amended record saved securely and synced!' : 'Saved securely and synced with server!');
-        } else {
-          setSubmitStatus('Saved on this device (waiting to be sent to server).');
+
+          const targetLocalId = existingRecord ? existingRecord.localId : caseId;
+          if (res.ok) {
+            isSynced = true;
+            await db.submissionQueue.update(targetLocalId, {
+              status: 'synced',
+              serverStatus: 'accepted',
+              updatedAt: new Date().toISOString(),
+            });
+            setSubmitStatus(isEditing ? 'Amended record saved securely and synced!' : 'Saved securely and synced with server database!');
+          } else {
+            setSubmitStatus('Saved on this device (waiting to be sent to server).');
+          }
+        } catch {
+          setSubmitStatus('Saved on this device (offline mode).');
         }
       } else {
         setSubmitStatus('Saved on this device (offline mode).');
       }
 
+      const isFollowup =
+        formData.xray_result === 'Suspected_TB_CASE' ||
+        formData.symptoms_10s.some((s) => s !== 'No_Symptomps') ||
+        formData.tb_past_history === 'yes';
+
+      const confirmationUrl = `/screening/confirmation?caseId=${encodeURIComponent(
+        caseId
+      )}&uniqueId=${encodeURIComponent(calculatedUniqueId)}&state=${encodeURIComponent(
+        formData.screening_state
+      )}&district=${encodeURIComponent(
+        formData.screening_district
+      )}&inmateName=${encodeURIComponent(
+        formData.inmate_name
+      )}&followup=${isFollowup}&synced=${isSynced}&submittedAt=${encodeURIComponent(
+        new Date().toLocaleString()
+      )}`;
+
       setTimeout(() => {
-        router.push('/sync');
-      }, 1200);
-    } catch {
+        router.push(confirmationUrl);
+      }, 600);
+    } catch (err: any) {
       setSubmitStatus('Saved on this device. Will sync automatically when connection restores.');
       setTimeout(() => {
         router.push('/sync');
-      }, 1500);
+      }, 1000);
     } finally {
       setIsSubmitting(false);
     }
