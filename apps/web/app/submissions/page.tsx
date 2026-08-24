@@ -81,23 +81,23 @@ export default function SubmittedSurveysPage() {
     <div className="min-h-screen bg-[#F8FAFC]">
       <Header activeRole="coordinator" />
 
-      <main className="max-w-6xl mx-auto px-4 py-8">
+      <main className="max-w-5xl mx-auto px-4 py-8">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
               Submitted Surveys
             </h1>
-            <p className="text-slate-600 text-xs sm:text-sm mt-1">
+            <p className="text-slate-500 text-xs mt-1">
               Records created by your coordinator account in the persistent database.
             </p>
           </div>
 
           <Link
             href="/screening/new"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition-all self-start sm:self-auto"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white font-bold text-xs shadow-sm transition-all self-start sm:self-auto"
           >
-            <span>➕ Start New Survey</span>
+            <span>+ Start New Survey</span>
           </Link>
         </div>
 
