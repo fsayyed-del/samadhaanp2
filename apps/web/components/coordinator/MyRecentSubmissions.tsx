@@ -255,7 +255,7 @@ export function MyRecentSubmissions({
                     {isSynced ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                        Synced to Database
+                        Saved to server
                       </span>
                     ) : isSyncingItem ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-300">

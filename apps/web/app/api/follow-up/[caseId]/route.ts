@@ -12,7 +12,7 @@ export async function PATCH(
     const userId = headers.get('x-user-id') || 'spm-officer-1';
     const userRole = headers.get('x-user-role') || 'spm_me';
 
-    const result = ServerDatabase.updateFollowUp(caseId, body, {
+    const result = await ServerDatabase.updateFollowUp(caseId, body, {
       id: userId,
       displayName: 'SPM / M&E Officer',
       role: userRole,
@@ -36,7 +36,7 @@ export async function PATCH(
           statusCode: 404,
           error: 'Not Found',
           code: 'CASE_NOT_FOUND',
-          message: `Case ${caseId} not found.`,
+          message: `Case ${caseId} not found in PostgreSQL database.`,
         },
         { status: 404 }
       );
@@ -45,17 +45,15 @@ export async function PATCH(
     return NextResponse.json({
       caseId,
       recordVersion: result.currentVersion,
-      lifecycleStatus: result.caseRecord?.lifecycleStatus,
-      currentPhase: result.caseRecord?.currentPhase,
       followup: result.followup,
-      message: 'Follow-up clinical update recorded successfully with audit history.',
+      message: 'Follow-up clinical update recorded successfully in PostgreSQL database with audit history.',
     });
   } catch (error: any) {
     return NextResponse.json(
       {
         statusCode: 500,
         error: 'Internal Server Error',
-        message: error?.message || 'Failed to update follow-up record',
+        message: error?.message || 'Failed to update follow-up record in database',
       },
       { status: 500 }
     );

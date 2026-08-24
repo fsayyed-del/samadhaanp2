@@ -10,9 +10,9 @@ export async function POST(req: Request) {
     const revisionNumber = body.revisionNumber || 1;
     const now = new Date().toISOString();
 
-    // 1. Persist to Server Database
+    // 1. Persist to PostgreSQL Database
     const answers = body.answers || body.payload || body;
-    ServerDatabase.createCase(answers, {
+    const { caseRecord, isNew } = await ServerDatabase.createCase(answers, {
       caseId: submissionId,
       idempotencyKey,
       userId: body.userId || 'survey-coordinator',
@@ -23,29 +23,30 @@ export async function POST(req: Request) {
     // 2. Serverless export to Google Sheets via backend bridge
     const sheetsResult = await ServerSheetsExporter.exportToSheets({
       ...body,
-      submissionId,
+      submissionId: caseRecord.caseId,
       revisionNumber,
     });
 
     return NextResponse.json(
       {
-        status: revisionNumber > 1 ? 'amended' : 'accepted',
-        submissionId,
+        status: isNew ? 'accepted' : 'idempotent_duplicate',
+        submissionId: caseRecord.caseId,
+        uniqueId: caseRecord.uniqueId,
         idempotencyKey,
         revisionNumber,
-        canonicalAcceptedAt: now,
+        canonicalAcceptedAt: caseRecord.createdAt || now,
         serverStatus: 'accepted',
         sheetsStatus: sheetsResult.ok ? 'exported' : 'pending',
         sheetRow: sheetsResult.sheetRow,
         sheetsError: sheetsResult.error,
         message: sheetsResult.ok
           ? (revisionNumber > 1
-              ? `Submission amendment (Revision ${revisionNumber}) accepted on canonical server and exported to Google Sheets row ${sheetsResult.sheetRow}.`
-              : `Submission accepted on canonical server and exported to Google Sheets row ${sheetsResult.sheetRow}.`)
-          : `Submission accepted on canonical server. Google Sheets export pending: ${sheetsResult.message}`,
+              ? `Submission amendment (Revision ${revisionNumber}) committed to PostgreSQL database and exported to Google Sheets row ${sheetsResult.sheetRow}.`
+              : `Submission committed to PostgreSQL database and exported to Google Sheets row ${sheetsResult.sheetRow}.`)
+          : `Submission committed to PostgreSQL database. Google Sheets export pending: ${sheetsResult.message}`,
       },
       {
-        status: revisionNumber > 1 ? 200 : 201,
+        status: isNew ? 201 : 200,
         headers: {
           'Access-Control-Allow-Origin': '*',
           'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',

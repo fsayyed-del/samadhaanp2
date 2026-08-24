@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { ServerDatabase } from '../../../../lib/server/db';
+import { PostgresService } from '../../../../lib/server/postgres-pool';
 
 export async function GET(req: Request) {
   try {
@@ -12,25 +12,31 @@ export async function GET(req: Request) {
       return NextResponse.json({ hasPotentialDuplicates: false, duplicates: [] });
     }
 
-    const allCases = Array.from(ServerDatabase.getCasesMap().values());
-    const candidates = allCases.filter((c) => {
-      const matchDist = c.districtCode.toLowerCase() === district.toLowerCase();
-      const matchName = c.inmateName.toLowerCase().trim() === name.toLowerCase().trim();
-      const matchFather = fatherName
-        ? c.fatherHusbandName?.toLowerCase().trim() === fatherName.toLowerCase().trim()
-        : false;
-      return matchDist && (matchName || matchFather);
-    });
+    const query = `
+      SELECT case_id, unique_id, inmate_name, father_husband_name, age, screening_date
+      FROM cases
+      WHERE district_code = $1 AND (
+        inmate_name ILIKE $2 OR 
+        ($3::text IS NOT NULL AND father_husband_name ILIKE $3)
+      )
+      LIMIT 10;
+    `;
+
+    const res = await PostgresService.query(query, [
+      district.toLowerCase().trim(),
+      name.trim(),
+      fatherName ? fatherName.trim() : null,
+    ]);
 
     return NextResponse.json({
-      hasPotentialDuplicates: candidates.length > 0,
-      duplicates: candidates.map((c) => ({
-        caseId: c.caseId,
-        uniqueId: c.uniqueId,
-        inmateName: c.inmateName,
-        fatherHusbandName: c.fatherHusbandName,
-        age: c.age,
-        screeningDate: c.screeningDate,
+      hasPotentialDuplicates: res.rows.length > 0,
+      duplicates: res.rows.map((r) => ({
+        caseId: r.case_id,
+        uniqueId: r.unique_id,
+        inmateName: r.inmate_name,
+        fatherHusbandName: r.father_husband_name,
+        age: r.age,
+        screeningDate: r.screening_date ? r.screening_date.toISOString().split('T')[0] : '',
       })),
     });
   } catch (error: any) {
@@ -38,7 +44,7 @@ export async function GET(req: Request) {
       {
         statusCode: 500,
         error: 'Internal Server Error',
-        message: error?.message || 'Failed to check duplicates',
+        message: error?.message || 'Failed to check duplicates in PostgreSQL database',
       },
       { status: 500 }
     );

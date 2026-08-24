@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { PostgresService } from './postgres-pool';
 
 export interface StoredCase {
   caseId: string;
@@ -56,7 +57,6 @@ export interface StoredCase {
   createdAt: string;
   updatedAt: string;
   remarks?: string;
-
   xrayMetadata?: {
     deviceModel?: string;
     imageQuality?: string;
@@ -135,537 +135,680 @@ export function formatStateDisplayName(stateCode: string): string {
   }
 }
 
-// Global in-memory storage preserved across Next.js dev hot-reloads
-const globalStore = globalThis as unknown as {
-  __aff_cases?: Map<string, StoredCase>;
-  __aff_followups?: Map<string, StoredFollowUp>;
-  __aff_revisions?: Map<string, StoredRevision[]>;
-  __aff_idempotency?: Map<string, { status: number; body: any; hash: string }>;
-};
-
-if (!globalStore.__aff_cases) {
-  globalStore.__aff_cases = new Map<string, StoredCase>();
-  globalStore.__aff_followups = new Map<string, StoredFollowUp>();
-  globalStore.__aff_revisions = new Map<string, StoredRevision[]>();
-  globalStore.__aff_idempotency = new Map<string, { status: number; body: any; hash: string }>();
-
-  // Seed canonical Non-Production Test Records (including Gujarat test case)
-  seedInitialData();
-}
-
-function seedInitialData() {
-  const cases = globalStore.__aff_cases!;
-  const followups = globalStore.__aff_followups!;
-  const revisions = globalStore.__aff_revisions!;
-
-  // 1. Seed Gujarat Test Case (Symptomatic, Sputum Pending)
-  const gujaratCaseId = '11111111-2222-3333-4444-555555555555';
-  const gujaratCase: StoredCase = {
-    caseId: gujaratCaseId,
-    stateCode: 'gujarat',
-    districtCode: 'ahmedabad',
-    serialNumber: 101,
-    uniqueId: 'GJ-AHM-CJ-2026-0001',
-    inmateName: 'Ramesh Patel (Test Inmate - Gujarat)',
-    inmateType: 'under_trial',
-    fatherHusbandName: 'Ishwarbhai Patel',
-    dateOfBirth: '1992-04-15',
-    age: 34,
-    sex: 'male',
-    contactNumber: '9876543210',
-    addressCity: 'Ahmedabad',
-    addressCountry: 'india',
-    addressState: 'gujarat',
-    addressDistrict: 'ahmedabad',
-    addressPinCode: '380001',
-    consentObtained: 'yes',
-    staffName: 'Gujarat Field Coordinator',
-    screeningDate: '2026-08-24',
-    xrayResult: 'Suspected_TB_CASE',
-    symptoms10s: ['Cough_gt_2weeks', 'Fever', 'Weight_loss'],
-    tbPastHistory: 'no',
-    hivStatus: 'negative',
-    followupRequired: true,
-    lifecycleStatus: 'followup_required',
-    currentPhase: 'phase2',
-    recordVersion: 1,
-    createdBy: 'coord-gujarat-01',
-    updatedBy: 'coord-gujarat-01',
-    createdAt: '2026-08-24T06:30:00.000Z',
-    updatedAt: '2026-08-24T06:30:00.000Z',
-    remarks: 'Identified during mass screening at Sabarmati Central Jail',
-  };
-  cases.set(gujaratCaseId, gujaratCase);
-  followups.set(gujaratCaseId, {
-    caseId: gujaratCaseId,
-    referralDate: '2026-08-24',
-    referredFacility: 'cbnaat',
-    recordVersion: 1,
-    updatedBy: 'coord-gujarat-01',
-    updatedAt: '2026-08-24T06:30:00.000Z',
-  });
-  revisions.set(gujaratCaseId, [
-    {
-      id: crypto.randomUUID(),
-      caseId: gujaratCaseId,
-      revisionNumber: 1,
-      actorId: 'coord-gujarat-01',
-      actorName: 'Gujarat Field Coordinator',
-      source: 'web_pwa',
-      editReason: 'Initial Screening Registration (Gujarat Test Case)',
-      changedFields: { ...gujaratCase },
-      createdAt: '2026-08-24T06:30:00.000Z',
-    },
-  ]);
-
-  // 2. Seed Gujarat Case 2 (Diagnosis Pending - Sputum Collected)
-  const gujaratCaseId2 = '22222222-3333-4444-5555-666666666666';
-  const gujaratCase2: StoredCase = {
-    caseId: gujaratCaseId2,
-    stateCode: 'gujarat',
-    districtCode: 'surat',
-    serialNumber: 102,
-    uniqueId: 'GJ-SUR-CJ-2026-0002',
-    inmateName: 'Pravin Solanki (Test Case - Surat)',
-    inmateType: 'convict',
-    fatherHusbandName: 'Kishore Solanki',
-    age: 42,
-    sex: 'male',
-    addressCity: 'Surat',
-    addressCountry: 'india',
-    addressState: 'gujarat',
-    addressDistrict: 'surat',
-    consentObtained: 'yes',
-    staffName: 'Surat Health Officer',
-    screeningDate: '2026-08-23',
-    xrayResult: 'Suspected_TB_CASE',
-    symptoms10s: ['Cough_gt_2weeks', 'Night_sweats'],
-    tbPastHistory: 'yes',
-    hivStatus: 'negative',
-    followupRequired: true,
-    lifecycleStatus: 'sputum_collected',
-    currentPhase: 'phase2',
-    recordVersion: 2,
-    createdBy: 'coord-gujarat-02',
-    updatedBy: 'spm-officer-1',
-    createdAt: '2026-08-23T09:00:00.000Z',
-    updatedAt: '2026-08-24T05:15:00.000Z',
-  };
-  cases.set(gujaratCaseId2, gujaratCase2);
-  followups.set(gujaratCaseId2, {
-    caseId: gujaratCaseId2,
-    referralDate: '2026-08-23',
-    referredFacility: 'cbnaat',
-    sputumSampleId: 'SP-GJ-2026-0091',
-    sputumCollectionDate: '2026-08-24',
-    testType: 'CBNAAT',
-    tbDiagnosed: 'unknown',
-    recordVersion: 2,
-    updatedBy: 'spm-officer-1',
-    updatedAt: '2026-08-24T05:15:00.000Z',
-  });
-  revisions.set(gujaratCaseId2, [
-    {
-      id: crypto.randomUUID(),
-      caseId: gujaratCaseId2,
-      revisionNumber: 1,
-      actorId: 'coord-gujarat-02',
-      actorName: 'Surat Health Officer',
-      source: 'web_pwa',
-      editReason: 'Initial Screening Registration',
-      changedFields: { ...gujaratCase2 },
-      createdAt: '2026-08-23T09:00:00.000Z',
-    },
-    {
-      id: crypto.randomUUID(),
-      caseId: gujaratCaseId2,
-      revisionNumber: 2,
-      actorId: 'spm-officer-1',
-      actorName: 'SPM Gujarat',
-      source: 'web_pwa',
-      editReason: 'Sputum sample collected and sent to CBNAAT lab',
-      changedFields: { sputumSampleId: 'SP-GJ-2026-0091', sputumCollectionDate: '2026-08-24' },
-      createdAt: '2026-08-24T05:15:00.000Z',
-    },
-  ]);
-
-  // 3. Seed Maharashtra Case (Treatment Pending - TB Positive Confirmed)
-  const mhCaseId = '33333333-4444-5555-6666-777777777777';
-  const mhCase: StoredCase = {
-    caseId: mhCaseId,
-    stateCode: 'maharashtra',
-    districtCode: 'pune',
-    serialNumber: 201,
-    uniqueId: 'MH-PUN-CJ-2026-0001',
-    inmateName: 'Sunita Sharma (Test Inmate - Maharashtra)',
-    inmateType: 'under_trial',
-    fatherHusbandName: 'Vikram Sharma',
-    age: 29,
-    sex: 'female',
-    addressCity: 'Pune',
-    addressCountry: 'india',
-    addressState: 'maharashtra',
-    addressDistrict: 'pune',
-    consentObtained: 'yes',
-    staffName: 'Pune Field Team',
-    screeningDate: '2026-08-22',
-    xrayResult: 'Suspected_TB_CASE',
-    symptoms10s: ['Cough_gt_2weeks', 'Fever', 'Hemoptysis'],
-    tbPastHistory: 'no',
-    hivStatus: 'negative',
-    followupRequired: true,
-    lifecycleStatus: 'diagnosed_positive',
-    currentPhase: 'phase2',
-    recordVersion: 2,
-    createdBy: 'coord-pune-01',
-    updatedBy: 'spm-pune-01',
-    createdAt: '2026-08-22T10:00:00.000Z',
-    updatedAt: '2026-08-24T04:00:00.000Z',
-  };
-  cases.set(mhCaseId, mhCase);
-  followups.set(mhCaseId, {
-    caseId: mhCaseId,
-    referralDate: '2026-08-22',
-    referredFacility: 'cbnaat',
-    sputumSampleId: 'SP-MH-2026-0144',
-    sputumCollectionDate: '2026-08-23',
-    testType: 'CBNAAT',
-    testResult: 'MTB Detected, Rif Resistance Not Detected',
-    testResultDate: '2026-08-23',
-    tbDiagnosed: 'yes',
-    tbDiagnosisDate: '2026-08-23',
-    tbType: 'Pulmonary_tuberculosis_(PTB)',
-    treatmentRegimen: '4FDC',
-    recordVersion: 2,
-    updatedBy: 'spm-pune-01',
-    updatedAt: '2026-08-24T04:00:00.000Z',
-  });
-}
-
-export class ServerDatabase {
-  static getCasesMap(): Map<string, StoredCase> {
-    return globalStore.__aff_cases!;
+/**
+ * Production-grade Persistent PostgreSQL Database Layer for Samadhaan Phase 2
+ * Direct SQL transactions with ACID guarantees, optimistic locking, and audit revisions.
+ */
+export class PersistentDatabase {
+  /**
+   * Health Check
+   */
+  static async checkHealth() {
+    return PostgresService.checkHealth();
   }
 
-  static getFollowupsMap(): Map<string, StoredFollowUp> {
-    return globalStore.__aff_followups!;
-  }
-
-  static getRevisionsMap(): Map<string, StoredRevision[]> {
-    return globalStore.__aff_revisions!;
-  }
-
-  static createCase(
+  /**
+   * Persist a new screening survey submission in a transaction.
+   * Enforces idempotency and unique constraints.
+   */
+  static async createCase(
     payload: any,
-    metadata?: {
+    metadata: {
       caseId?: string;
       idempotencyKey?: string;
       userId?: string;
       displayName?: string;
       clientSubmittedAt?: string;
     }
-  ): StoredCase {
-    const cases = this.getCasesMap();
-    const followups = this.getFollowupsMap();
-    const revisions = this.getRevisionsMap();
+  ): Promise<{ caseRecord: StoredCase; isNew: boolean }> {
+    const rawCaseId = metadata.caseId || crypto.randomUUID();
+    const caseId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawCaseId)
+      ? rawCaseId
+      : crypto.randomUUID();
 
-    const caseId = metadata?.caseId || payload.caseId || crypto.randomUUID();
+    const userId = metadata.userId || 'field-coordinator';
+    const idempotencyKey = metadata.idempotencyKey || `sub-${caseId}`;
+    const now = new Date().toISOString();
+    const submittedAt = metadata.clientSubmittedAt || now;
+
     const stateCode = normalizeStateCode(payload.screening_state || payload.stateCode || 'gujarat');
-    const districtCode = (payload.screening_district || payload.districtCode || 'district').toLowerCase();
-    const syms = Array.isArray(payload.symptoms_10s) ? payload.symptoms_10s : [];
-    const isSymptomatic = syms.length > 0 && !syms.includes('No_Symptomps');
-    const followupReq = payload.xray_result === 'Suspected_TB_CASE' || isSymptomatic || payload.tb_past_history === 'yes';
+    const districtCode = (payload.screening_district || payload.districtCode || 'ahmedabad').toLowerCase().trim();
+    const serialNumber = Number(payload.Serial_Number || payload.serialNumber || 1);
+    const inmateName = payload.inmate_name || payload.inmateName || 'Unknown Inmate';
+    const fatherHusbandName = payload.father_husband_name || payload.fatherHusbandName || 'N/A';
+    const uniqueId =
+      payload.unique_id ||
+      payload.uniqueId ||
+      `CASE-${stateCode.slice(0, 2).toUpperCase()}-${districtCode.slice(0, 3).toUpperCase()}-${new Date().getFullYear()}-${String(serialNumber).padStart(4, '0')}`;
 
-    const storedCase: StoredCase = {
-      caseId,
-      stateCode,
-      districtCode,
-      serialNumber: Number(payload.Serial_Number || payload.serialNumber || 1),
-      uniqueId: payload.unique_id || payload.uniqueId || `CASE-${Date.now().toString(36).toUpperCase()}`,
-      inmateName: payload.inmate_name || payload.inmateName || 'Unnamed Inmate',
-      inmateType: payload.inmate_type || payload.inmateType || 'under_trial',
-      inmateTypeOther: payload.inmate_type_other || payload.inmateTypeOther,
-      fatherHusbandName: payload.father_husband_name || payload.fatherHusbandName || '',
-      dateOfBirth: payload.date_of_birth || payload.dateOfBirth,
-      age: Number(payload.age || 30),
-      sex: (payload.sex || 'male') as any,
-      contactNumber: payload.contact_number || payload.contactNumber,
-      contactSkipReason: payload.contact_skip_reason || payload.contactSkipReason,
-      addressBlockHouse: payload.address_block_house || payload.addressBlockHouse,
-      addressStreet: payload.address_street || payload.addressStreet,
-      addressCity: payload.address_city || payload.addressCity || 'City',
-      addressCountry: payload.address_country || payload.addressCountry || 'india',
-      addressState: normalizeStateCode(payload.address_state || payload.addressState || stateCode),
-      addressDistrict: payload.address_district || payload.addressDistrict,
-      addressPinCode: payload.address_pin_code || payload.addressPinCode,
-      consentObtained: (payload.consent_obtained || 'yes') as any,
-      staffName: payload.staff_name || payload.staffName || 'Field Staff',
-      screeningDate: payload.screening_date || payload.screeningDate || new Date().toISOString().split('T')[0],
-      xrayResult: (payload.xray_result || 'NORMAL') as any,
-      symptoms10s: syms,
-      tbPastHistory: (payload.tb_past_history || 'no') as any,
-      hivStatus: (payload.hiv_status || 'negative') as any,
-      artStatusAtReferral: payload.art_status_at_referral || payload.artStatusAtReferral,
-      artNumber: payload.art_number || payload.artNumber,
-      remarks: payload.remarks,
-      followupRequired: followupReq,
-      lifecycleStatus: followupReq ? 'followup_required' : 'screening_submitted',
-      currentPhase: followupReq ? 'phase2' : 'phase1',
-      recordVersion: 1,
-      createdBy: metadata?.userId || 'field-coordinator',
-      updatedBy: metadata?.userId || 'field-coordinator',
-      createdAt: metadata?.clientSubmittedAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+    const symptoms10s: string[] = Array.isArray(payload.symptoms_10s)
+      ? payload.symptoms_10s
+      : Array.isArray(payload.symptoms10s)
+      ? payload.symptoms10s
+      : [];
 
-    cases.set(caseId, storedCase);
+    const xrayResult = payload.xray_result || payload.xrayResult || 'NORMAL';
+    const tbPastHistory = payload.tb_past_history || payload.tbPastHistory || 'no';
+    const isSymptomatic = symptoms10s.length > 0 && !symptoms10s.includes('No_Symptomps');
+    const followupRequired = xrayResult === 'Suspected_TB_CASE' || isSymptomatic || tbPastHistory === 'yes';
 
-    // Initial follow-up stub
-    if (followupReq) {
-      followups.set(caseId, {
+    const lifecycleStatus = followupRequired ? 'followup_required' : 'screening_submitted';
+    const currentPhase = followupRequired ? 'phase2' : 'phase1';
+
+    return PostgresService.transaction(async (client) => {
+      // 1. Idempotency Check
+      const idempRes = await client.query(
+        `SELECT case_id, response_body FROM idempotency_keys WHERE user_id = $1 AND idempotency_key = $2`,
+        [userId, idempotencyKey]
+      );
+      if (idempRes.rows.length > 0) {
+        const existingCaseRes = await client.query(`SELECT * FROM cases WHERE case_id = $1`, [
+          idempRes.rows[0].case_id,
+        ]);
+        if (existingCaseRes.rows.length > 0) {
+          return {
+            caseRecord: this.mapRowToCase(existingCaseRes.rows[0]),
+            isNew: false,
+          };
+        }
+      }
+
+      // 2. Insert or Upsert Case
+      const insertCaseQuery = `
+        INSERT INTO cases (
+          case_id, state_code, district_code, serial_number, unique_id,
+          inmate_name, inmate_type, inmate_type_other, father_husband_name,
+          date_of_birth, age, sex, contact_number, contact_skip_reason,
+          address_block_house, address_street, address_city, address_country,
+          address_state, address_district, address_district_other,
+          address_state_foreign, address_district_foreign, address_pin_code,
+          consent_obtained, staff_name, screening_date, xray_result,
+          symptoms_10s, tb_past_history, hiv_status, art_status_at_referral, art_number,
+          followup_required, lifecycle_status, current_phase, record_version,
+          created_by, updated_by, created_at, updated_at, remarks, xray_metadata
+        ) VALUES (
+          $1, $2, $3, $4, $5,
+          $6, $7, $8, $9,
+          $10, $11, $12, $13, $14,
+          $15, $16, $17, $18,
+          $19, $20, $21,
+          $22, $23, $24,
+          $25, $26, $27, $28,
+          $29, $30, $31, $32, $33,
+          $34, $35, $36, $37,
+          $38, $39, $40, $41, $42, $43
+        )
+        ON CONFLICT (unique_id) DO UPDATE SET
+          updated_at = NOW(),
+          record_version = cases.record_version + 1
+        RETURNING *;
+      `;
+
+      const caseValues = [
         caseId,
-        referralDate: storedCase.screeningDate,
-        recordVersion: 1,
-        updatedBy: storedCase.createdBy,
-        updatedAt: storedCase.createdAt,
-      });
-    }
+        stateCode,
+        districtCode,
+        serialNumber,
+        uniqueId,
+        inmateName,
+        payload.inmate_type || payload.inmateType || 'under_trial',
+        payload.inmate_type_other || payload.inmateTypeOther || null,
+        fatherHusbandName,
+        payload.date_of_birth || payload.dateOfBirth || null,
+        Number(payload.age || 30),
+        payload.sex || 'male',
+        payload.contact_number || payload.contactNumber || null,
+        payload.contact_skip_reason || payload.contactSkipReason || null,
+        payload.address_block_house || null,
+        payload.address_street || null,
+        payload.address_city || 'City',
+        payload.address_country || 'india',
+        stateCode,
+        districtCode,
+        payload.address_district_other || null,
+        null,
+        null,
+        payload.address_pin_code || null,
+        payload.consent_obtained || 'yes',
+        payload.staff_name || payload.staffName || 'Field Officer',
+        payload.screening_date || payload.screeningDate || now.split('T')[0],
+        xrayResult,
+        JSON.stringify(symptoms10s),
+        tbPastHistory,
+        payload.hiv_status || payload.hivStatus || 'unknown',
+        payload.art_status_at_referral || null,
+        payload.art_number || null,
+        followupRequired,
+        lifecycleStatus,
+        currentPhase,
+        1,
+        userId,
+        userId,
+        submittedAt,
+        now,
+        payload.remarks || null,
+        payload.xray_metadata ? JSON.stringify(payload.xray_metadata) : null,
+      ];
 
-    // Initial revision
-    revisions.set(caseId, [
-      {
-        id: crypto.randomUUID(),
-        caseId,
-        revisionNumber: 1,
-        actorId: metadata?.userId || 'field-coordinator',
-        actorName: metadata?.displayName || storedCase.staffName,
-        source: 'web_pwa',
-        editReason: 'Initial Phase 1 screening submission',
-        changedFields: { ...storedCase },
-        createdAt: storedCase.createdAt,
+      const caseRes = await client.query(insertCaseQuery, caseValues);
+      const savedCase = this.mapRowToCase(caseRes.rows[0]);
+
+      // 3. Insert Initial Follow-up Record
+      await client.query(
+        `INSERT INTO follow_ups (
+          case_id, referral_date, referred_facility, record_version, updated_by, updated_at
+        ) VALUES ($1, $2, $3, 1, $4, $5)
+        ON CONFLICT (case_id) DO NOTHING`,
+        [
+          savedCase.caseId,
+          followupRequired ? savedCase.screeningDate : null,
+          followupRequired ? 'cbnaat' : null,
+          userId,
+          now,
+        ]
+      );
+
+      // 4. Insert Initial Audit Revision
+      await client.query(
+        `INSERT INTO audit_revisions (
+          case_id, revision_number, actor_id, actor_name, source, edit_reason, changed_fields, created_at
+        ) VALUES ($1, 1, $2, $3, 'web_pwa', 'Initial Phase 1 screening submission', $4, $5)
+        ON CONFLICT (case_id, revision_number) DO NOTHING`,
+        [
+          savedCase.caseId,
+          userId,
+          metadata.displayName || 'Coordinator Officer',
+          JSON.stringify(payload),
+          submittedAt,
+        ]
+      );
+
+      // 5. Store Idempotency Key
+      const reqHash = crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+      await client.query(
+        `INSERT INTO idempotency_keys (
+          user_id, idempotency_key, case_id, request_hash, response_status, response_body, created_at
+        ) VALUES ($1, $2, $3, $4, 201, $5, $6)
+        ON CONFLICT (user_id, idempotency_key) DO NOTHING`,
+        [
+          userId,
+          idempotencyKey,
+          savedCase.caseId,
+          reqHash,
+          JSON.stringify({ caseId: savedCase.caseId, uniqueId: savedCase.uniqueId }),
+          now,
+        ]
+      );
+
+      return {
+        caseRecord: savedCase,
+        isNew: true,
+      };
+    });
+  }
+
+  /**
+   * Retrieve a single case with complete Phase 1, Phase 2, and Audit History.
+   */
+  static async getCase(caseIdOrUniqueId: string) {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(caseIdOrUniqueId);
+    const caseQuery = isUuid
+      ? `SELECT * FROM cases WHERE case_id = $1`
+      : `SELECT * FROM cases WHERE unique_id = $1`;
+
+    const caseRes = await PostgresService.query(caseQuery, [caseIdOrUniqueId]);
+    if (caseRes.rows.length === 0) return null;
+
+    const c = this.mapRowToCase(caseRes.rows[0]);
+
+    // Follow-up
+    const fuRes = await PostgresService.query(`SELECT * FROM follow_ups WHERE case_id = $1`, [c.caseId]);
+    const fu = fuRes.rows.length > 0 ? this.mapRowToFollowUp(fuRes.rows[0]) : null;
+
+    // Revisions
+    const revRes = await PostgresService.query(
+      `SELECT * FROM audit_revisions WHERE case_id = $1 ORDER BY revision_number ASC`,
+      [c.caseId]
+    );
+    const revisions = revRes.rows.map(this.mapRowToRevision);
+
+    return {
+      case: c,
+      phase1: {
+        consent_obtained: c.consentObtained,
+        Serial_Number: c.serialNumber,
+        staff_name: c.staffName,
+        screening_state: c.stateCode,
+        screening_district: c.districtCode,
+        facility_code: 'CJ',
+        facility_type: 'prison',
+        screening_date: c.screeningDate,
+        unique_id: c.uniqueId,
+        inmate_name: c.inmateName,
+        inmate_type: c.inmateType,
+        inmate_type_other: c.inmateTypeOther,
+        father_husband_name: c.fatherHusbandName,
+        date_of_birth: c.dateOfBirth,
+        age: c.age,
+        sex: c.sex,
+        contact_number: c.contactNumber,
+        address_city: c.addressCity,
+        address_country: c.addressCountry,
+        address_state: c.addressState,
+        address_district: c.addressDistrict,
+        xray_result: c.xrayResult,
+        symptoms_10s: c.symptoms10s,
+        tb_past_history: c.tbPastHistory,
+        hiv_status: c.hivStatus,
+        remarks: c.remarks,
       },
-    ]);
-
-    return storedCase;
+      phase2: fu,
+      revisions,
+    };
   }
 
-  static getCase(caseId: string): StoredCase | undefined {
-    return this.getCasesMap().get(caseId);
-  }
-
-  static getFollowUp(caseId: string): StoredFollowUp | undefined {
-    return this.getFollowupsMap().get(caseId);
-  }
-
-  static getRevisions(caseId: string): StoredRevision[] {
-    return this.getRevisionsMap().get(caseId) || [];
-  }
-
-  static listCases(filter?: {
+  /**
+   * List cases with full search, state/district filters, and pagination.
+   */
+  static async listCases(filters: {
     stateCode?: string;
     districtCode?: string;
     phase?: string;
-    followupRequired?: boolean;
     search?: string;
-    queueType?: string;
-  }): { cases: StoredCase[]; totalCount: number } {
-    let list = Array.from(this.getCasesMap().values());
+    limit?: number;
+    offset?: number;
+  }) {
+    const params: any[] = [];
+    let query = `SELECT * FROM cases WHERE 1=1`;
 
-    // Normalize and apply State Filter
-    if (filter?.stateCode && filter.stateCode !== 'all') {
-      const targetState = normalizeStateCode(filter.stateCode);
-      list = list.filter((c) => normalizeStateCode(c.stateCode) === targetState);
+    if (filters.stateCode && filters.stateCode !== 'all') {
+      params.push(normalizeStateCode(filters.stateCode));
+      query += ` AND state_code = $${params.length}`;
     }
 
-    // District Filter
-    if (filter?.districtCode && filter.districtCode !== 'all') {
-      list = list.filter(
-        (c) => c.districtCode.toLowerCase() === filter.districtCode?.toLowerCase()
-      );
+    if (filters.districtCode && filters.districtCode !== 'all') {
+      params.push(filters.districtCode.toLowerCase().trim());
+      query += ` AND district_code = $${params.length}`;
     }
 
-    // Phase Filter
-    if (filter?.phase && filter.phase !== 'all') {
-      list = list.filter((c) => c.currentPhase === filter.phase);
+    if (filters.phase && filters.phase !== 'all') {
+      params.push(filters.phase);
+      query += ` AND current_phase = $${params.length}`;
     }
 
-    // Follow-up Required Filter
-    if (filter?.followupRequired !== undefined) {
-      list = list.filter((c) => c.followupRequired === filter.followupRequired);
+    if (filters.search && filters.search.trim()) {
+      params.push(`%${filters.search.trim()}%`);
+      query += ` AND (
+        inmate_name ILIKE $${params.length} OR 
+        unique_id ILIKE $${params.length} OR 
+        state_code ILIKE $${params.length} OR 
+        district_code ILIKE $${params.length} OR 
+        screening_date::text ILIKE $${params.length}
+      )`;
     }
 
-    // Follow-up Queue Sub-filters
-    if (filter?.queueType && filter.queueType !== 'all') {
-      const followups = this.getFollowupsMap();
-      list = list.filter((c) => {
-        if (!c.followupRequired) return false;
-        const f = followups.get(c.caseId);
-        switch (filter.queueType) {
-          case 'sputum_pending':
-            return !f?.sputumCollectionDate || !f?.testResult;
-          case 'diagnosis_pending':
-            return (
-              f?.sputumCollectionDate &&
-              (!f?.tbDiagnosed || f?.tbDiagnosed === 'unknown')
-            );
-          case 'treatment_pending':
-            return f?.tbDiagnosed === 'yes' && !f?.attStartDate;
-          case 'ltfu_review':
-            return (
-              f?.outcomeStatus === 'ltfu' ||
-              f?.outcomeStatus === 'treatment_failed' ||
-              f?.outcomeStatus === 'refused'
-            );
-          default:
-            return true;
-        }
-      });
-    }
+    query += ` ORDER BY created_at DESC`;
 
-    // Global Search across caseId, uniqueId, inmateName, state, district, screeningDate
-    if (filter?.search && filter.search.trim().length > 0) {
-      const q = filter.search.toLowerCase().trim();
-      list = list.filter((c) => {
-        return (
-          c.caseId.toLowerCase().includes(q) ||
-          c.uniqueId.toLowerCase().includes(q) ||
-          c.inmateName.toLowerCase().includes(q) ||
-          c.fatherHusbandName?.toLowerCase().includes(q) ||
-          c.stateCode.toLowerCase().includes(q) ||
-          c.districtCode.toLowerCase().includes(q) ||
-          c.screeningDate.includes(q)
-        );
-      });
-    }
+    const limit = filters.limit || 50;
+    const offset = filters.offset || 0;
+    params.push(limit, offset);
+    query += ` LIMIT $${params.length - 1} OFFSET $${params.length}`;
 
-    list.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+    const res = await PostgresService.query(query, params);
+    const countRes = await PostgresService.query(`SELECT COUNT(*)::int as total FROM cases`);
 
     return {
-      cases: list,
-      totalCount: list.length,
+      cases: res.rows.map(this.mapRowToCase),
+      totalCount: countRes.rows[0].total,
     };
   }
 
-  static updateFollowUp(
+  /**
+   * Triage clinical follow-up queues for SPM / M&E workspace.
+   */
+  static async getFollowUpQueue(options: {
+    stateCode?: string;
+    queueType?: 'sputum_pending' | 'diagnosis_pending' | 'treatment_pending' | 'ltfu_review' | 'all';
+    search?: string;
+  }) {
+    const state = options.stateCode ? normalizeStateCode(options.stateCode) : 'all';
+    const queueType = options.queueType || 'all';
+
+    let query = `
+      SELECT 
+        c.*, 
+        f.sputum_sample_id, f.sputum_collection_date, f.test_type, f.test_result, f.test_result_date,
+        f.tb_diagnosed, f.tb_diagnosis_date, f.tb_type, f.att_start_date, f.treatment_regimen,
+        f.outcome_status, f.outcome_date
+      FROM cases c
+      LEFT JOIN follow_ups f ON c.case_id = f.case_id
+      WHERE (c.followup_required = true OR c.current_phase = 'phase2')
+    `;
+    const params: any[] = [];
+
+    if (state !== 'all') {
+      params.push(state);
+      query += ` AND c.state_code = $${params.length}`;
+    }
+
+    if (queueType === 'sputum_pending') {
+      query += ` AND (f.sputum_collection_date IS NULL OR f.test_result IS NULL)`;
+    } else if (queueType === 'diagnosis_pending') {
+      query += ` AND f.sputum_collection_date IS NOT NULL AND (f.tb_diagnosed IS NULL OR f.tb_diagnosed = 'unknown')`;
+    } else if (queueType === 'treatment_pending') {
+      query += ` AND f.tb_diagnosed = 'yes' AND f.att_start_date IS NULL`;
+    } else if (queueType === 'ltfu_review') {
+      query += ` AND (f.outcome_status = 'ltfu' OR c.lifecycle_status = 'outcome_ltfu')`;
+    }
+
+    if (options.search && options.search.trim()) {
+      params.push(`%${options.search.trim()}%`);
+      query += ` AND (c.inmate_name ILIKE $${params.length} OR c.unique_id ILIKE $${params.length} OR c.district_code ILIKE $${params.length})`;
+    }
+
+    query += ` ORDER BY c.created_at DESC`;
+
+    const res = await PostgresService.query(query, params);
+
+    const items = res.rows.map((row) => ({
+      caseId: row.case_id,
+      uniqueId: row.unique_id,
+      inmateName: row.inmate_name,
+      stateCode: row.state_code,
+      districtCode: row.district_code,
+      screeningDate: row.screening_date ? row.screening_date.toISOString().split('T')[0] : '',
+      serialNumber: row.serial_number,
+      xrayResult: row.xray_result,
+      symptomsCount: Array.isArray(row.symptoms_10s) ? row.symptoms_10s.length : 0,
+      symptoms10s: row.symptoms_10s || [],
+      sputumSampleId: row.sputum_sample_id,
+      sputumCollectionDate: row.sputum_collection_date ? row.sputum_collection_date.toISOString().split('T')[0] : null,
+      testType: row.test_type,
+      testResult: row.test_result,
+      tbDiagnosed: row.tb_diagnosed,
+      attStartDate: row.att_start_date ? row.att_start_date.toISOString().split('T')[0] : null,
+      outcomeStatus: row.outcome_status,
+      lifecycleStatus: row.lifecycle_status,
+      recordVersion: row.record_version,
+      updatedAt: row.updated_at,
+    }));
+
+    return {
+      items,
+      totalItems: items.length,
+      queueType,
+      stateCode: state,
+    };
+  }
+
+  /**
+   * Update clinical follow-up details with optimistic locking and revision history.
+   */
+  static async updateFollowUp(
     caseId: string,
     payload: any,
-    user: { id: string; displayName: string; role: string }
-  ): {
-    success: boolean;
-    conflict: boolean;
-    currentVersion?: number;
-    caseRecord?: StoredCase;
-    followup?: StoredFollowUp;
-  } {
-    const cases = this.getCasesMap();
-    const followups = this.getFollowupsMap();
-    const revisions = this.getRevisionsMap();
+    user: { id: string; displayName?: string; role?: string }
+  ) {
+    return PostgresService.transaction(async (client) => {
+      const caseRes = await client.query(`SELECT * FROM cases WHERE case_id = $1`, [caseId]);
+      if (caseRes.rows.length === 0) {
+        throw new Error('Case not found');
+      }
+      const existingCase = caseRes.rows[0];
 
-    const existingCase = cases.get(caseId);
-    if (!existingCase) return { success: false, conflict: false };
+      // Optimistic locking verification
+      if (payload.recordVersion !== undefined && Number(payload.recordVersion) !== existingCase.record_version) {
+        return {
+          success: false,
+          conflict: true,
+          currentVersion: existingCase.record_version,
+          error: `Conflict: Expected version ${existingCase.record_version}, received ${payload.recordVersion}`,
+        };
+      }
 
-    const existingFollowUp = followups.get(caseId);
-    const expectedVersion = Number(payload.recordVersion || 1);
-    const currentVersion = existingFollowUp?.recordVersion || existingCase.recordVersion || 1;
+      const nextVersion = existingCase.record_version + 1;
+      const now = new Date().toISOString();
 
-    if (expectedVersion !== currentVersion) {
+      // Update follow_ups table
+      const updateFuQuery = `
+        INSERT INTO follow_ups (
+          case_id, referral_date, referred_facility, other_facility_name,
+          sputum_sample_id, sputum_collection_date, test_type, test_result, test_result_date,
+          tb_diagnosed, tb_diagnosis_date, tb_type, att_start_date, treatment_regimen,
+          att_completion_date, nikshay_abha_id, nikshay_registration_date,
+          outcome_status, outcome_date, outcome_details, record_version, updated_by, updated_at
+        ) VALUES (
+          $1, $2, $3, $4,
+          $5, $6, $7, $8, $9,
+          $10, $11, $12, $13, $14,
+          $15, $16, $17,
+          $18, $19, $20, $21, $22, $23
+        )
+        ON CONFLICT (case_id) DO UPDATE SET
+          referral_date = COALESCE(EXCLUDED.referral_date, follow_ups.referral_date),
+          referred_facility = COALESCE(EXCLUDED.referred_facility, follow_ups.referred_facility),
+          other_facility_name = COALESCE(EXCLUDED.other_facility_name, follow_ups.other_facility_name),
+          sputum_sample_id = COALESCE(EXCLUDED.sputum_sample_id, follow_ups.sputum_sample_id),
+          sputum_collection_date = COALESCE(EXCLUDED.sputum_collection_date, follow_ups.sputum_collection_date),
+          test_type = COALESCE(EXCLUDED.test_type, follow_ups.test_type),
+          test_result = COALESCE(EXCLUDED.test_result, follow_ups.test_result),
+          test_result_date = COALESCE(EXCLUDED.test_result_date, follow_ups.test_result_date),
+          tb_diagnosed = COALESCE(EXCLUDED.tb_diagnosed, follow_ups.tb_diagnosed),
+          tb_diagnosis_date = COALESCE(EXCLUDED.tb_diagnosis_date, follow_ups.tb_diagnosis_date),
+          tb_type = COALESCE(EXCLUDED.tb_type, follow_ups.tb_type),
+          att_start_date = COALESCE(EXCLUDED.att_start_date, follow_ups.att_start_date),
+          treatment_regimen = COALESCE(EXCLUDED.treatment_regimen, follow_ups.treatment_regimen),
+          att_completion_date = COALESCE(EXCLUDED.att_completion_date, follow_ups.att_completion_date),
+          nikshay_abha_id = COALESCE(EXCLUDED.nikshay_abha_id, follow_ups.nikshay_abha_id),
+          nikshay_registration_date = COALESCE(EXCLUDED.nikshay_registration_date, follow_ups.nikshay_registration_date),
+          outcome_status = COALESCE(EXCLUDED.outcome_status, follow_ups.outcome_status),
+          outcome_date = COALESCE(EXCLUDED.outcome_date, follow_ups.outcome_date),
+          outcome_details = COALESCE(EXCLUDED.outcome_details, follow_ups.outcome_details),
+          record_version = $21,
+          updated_by = $22,
+          updated_at = $23
+        RETURNING *;
+      `;
+
+      const fuValues = [
+        caseId,
+        payload.referral_date || null,
+        payload.referred_facility || null,
+        payload.other_facility_name || null,
+        payload.sputum_sample_id || null,
+        payload.sputum_collection_date || null,
+        payload.test_type || null,
+        payload.test_result || null,
+        payload.test_result_date || null,
+        payload.tb_diagnosed || null,
+        payload.tb_diagnosis_date || null,
+        payload.tb_type || null,
+        payload.att_start_date || null,
+        payload.treatment_regimen || null,
+        payload.att_completion_date || null,
+        payload.nikshay_abha_id || null,
+        payload.nikshay_registration_date || null,
+        payload.outcome_status || null,
+        payload.outcome_date || null,
+        payload.outcome_details || null,
+        nextVersion,
+        user.id,
+        now,
+      ];
+
+      const fuRes = await client.query(updateFuQuery, fuValues);
+
+      // Determine updated lifecycle status
+      let newLifecycleStatus = existingCase.lifecycle_status;
+      let newPhase = existingCase.current_phase;
+      if (payload.outcome_status) {
+        newLifecycleStatus = `outcome_${payload.outcome_status}`;
+        newPhase = 'closed';
+      } else if (payload.att_start_date) {
+        newLifecycleStatus = 'treatment_active';
+      } else if (payload.tb_diagnosed === 'yes') {
+        newLifecycleStatus = 'diagnosed_positive';
+      } else if (payload.sputum_collection_date) {
+        newLifecycleStatus = 'sputum_collected';
+      }
+
+      await client.query(
+        `UPDATE cases SET 
+          record_version = $1, 
+          lifecycle_status = $2, 
+          current_phase = $3, 
+          updated_by = $4, 
+          updated_at = $5 
+        WHERE case_id = $6`,
+        [nextVersion, newLifecycleStatus, newPhase, user.id, now, caseId]
+      );
+
+      // Insert Audit Revision
+      await client.query(
+        `INSERT INTO audit_revisions (
+          case_id, revision_number, actor_id, actor_name, source, edit_reason, changed_fields, created_at
+        ) VALUES ($1, $2, $3, $4, 'web_pwa', $5, $6, $7)`,
+        [
+          caseId,
+          nextVersion,
+          user.id,
+          user.displayName || 'SPM / M&E Officer',
+          payload.editReason || 'Follow-up clinical update',
+          JSON.stringify(payload),
+          now,
+        ]
+      );
+
       return {
-        success: false,
-        conflict: true,
-        currentVersion,
-        caseRecord: existingCase,
-        followup: existingFollowUp,
+        success: true,
+        conflict: false,
+        currentVersion: nextVersion,
+        followup: this.mapRowToFollowUp(fuRes.rows[0]),
       };
-    }
-
-    const nextVersion = currentVersion + 1;
-    const now = new Date().toISOString();
-
-    const updatedFollowUp: StoredFollowUp = {
-      caseId,
-      referralDate: payload.referral_date || existingFollowUp?.referralDate,
-      referredFacility: payload.referred_facility || existingFollowUp?.referredFacility,
-      otherFacilityName: payload.other_facility_name || existingFollowUp?.otherFacilityName,
-      sputumSampleId: payload.sputum_sample_id || existingFollowUp?.sputumSampleId,
-      sputumCollectionDate: payload.sputum_collection_date || existingFollowUp?.sputumCollectionDate,
-      testType: payload.test_type || existingFollowUp?.testType,
-      testResult: payload.test_result || existingFollowUp?.testResult,
-      testResultDate: payload.test_result_date || existingFollowUp?.testResultDate,
-      tbDiagnosed: payload.tb_diagnosed || existingFollowUp?.tbDiagnosed,
-      tbDiagnosisDate: payload.tb_diagnosis_date || existingFollowUp?.tbDiagnosisDate,
-      tbType: payload.tb_type || existingFollowUp?.tbType,
-      attStartDate: payload.att_start_date || existingFollowUp?.attStartDate,
-      treatmentRegimen: payload.treatment_regimen || existingFollowUp?.treatmentRegimen,
-      attCompletionDate: payload.att_completion_date || existingFollowUp?.attCompletionDate,
-      nikshayAbhaId: payload.nikshay_abha_id || existingFollowUp?.nikshayAbhaId,
-      nikshayRegistrationDate: payload.nikshay_registration_date || existingFollowUp?.nikshayRegistrationDate,
-      outcomeStatus: payload.outcome_status || existingFollowUp?.outcomeStatus,
-      outcomeDate: payload.outcome_date || existingFollowUp?.outcomeDate,
-      outcomeDetails: payload.outcome_details || existingFollowUp?.outcomeDetails,
-      recordVersion: nextVersion,
-      updatedBy: user.id,
-      updatedAt: now,
-    };
-
-    followups.set(caseId, updatedFollowUp);
-
-    // Update case header
-    existingCase.recordVersion = nextVersion;
-    existingCase.updatedAt = now;
-    existingCase.updatedBy = user.id;
-    if (updatedFollowUp.outcomeStatus) {
-      existingCase.lifecycleStatus = `outcome_${updatedFollowUp.outcomeStatus}`;
-      existingCase.currentPhase = 'closed';
-    } else if (updatedFollowUp.attStartDate) {
-      existingCase.lifecycleStatus = 'treatment_active';
-    } else if (updatedFollowUp.tbDiagnosed === 'yes') {
-      existingCase.lifecycleStatus = 'diagnosed_positive';
-    } else if (updatedFollowUp.sputumCollectionDate) {
-      existingCase.lifecycleStatus = 'sputum_collected';
-    }
-
-    // Append revision
-    const revs = revisions.get(caseId) || [];
-    revs.push({
-      id: crypto.randomUUID(),
-      caseId,
-      revisionNumber: nextVersion,
-      actorId: user.id,
-      actorName: user.displayName,
-      source: 'web_pwa',
-      editReason: payload.editReason || 'Follow-up clinical update',
-      changedFields: payload,
-      createdAt: now,
     });
-    revisions.set(caseId, revs);
+  }
 
+  /**
+   * Aggregate Live Database Statistics
+   */
+  static async getMetrics(stateCode?: string) {
+    let query = `
+      SELECT 
+        COUNT(*)::int AS total_cases,
+        COUNT(*) FILTER (WHERE followup_required = true)::int AS followup_required,
+        COUNT(*) FILTER (WHERE current_phase = 'phase2')::int AS phase2_active,
+        COUNT(*) FILTER (WHERE current_phase = 'closed')::int AS cases_closed,
+        COUNT(*) FILTER (WHERE current_phase = 'phase1')::int AS phase1_only
+      FROM cases
+    `;
+    const params: any[] = [];
+    if (stateCode && stateCode !== 'all') {
+      params.push(normalizeStateCode(stateCode));
+      query += ` WHERE state_code = $1`;
+    }
+
+    const res = await PostgresService.query(query, params);
+    const row = res.rows[0];
     return {
-      success: true,
-      conflict: false,
-      currentVersion: nextVersion,
-      caseRecord: existingCase,
-      followup: updatedFollowUp,
+      totalCases: row.total_cases || 0,
+      followupRequired: row.followup_required || 0,
+      phase2Active: row.phase2_active || 0,
+      casesClosed: row.cases_closed || 0,
+      phase1Only: row.phase1_only || 0,
     };
   }
 
-  static getMetrics(stateCode?: string) {
-    const allCases = Array.from(this.getCasesMap().values());
-    const filtered = stateCode && stateCode !== 'all'
-      ? allCases.filter((c) => normalizeStateCode(c.stateCode) === normalizeStateCode(stateCode))
-      : allCases;
-
-    const totalCases = filtered.length;
-    const followupRequired = filtered.filter((c) => c.followupRequired).length;
-    const phase2Active = filtered.filter((c) => c.currentPhase === 'phase2').length;
-    const casesClosed = filtered.filter((c) => c.currentPhase === 'closed').length;
-    const phase1Only = filtered.filter((c) => c.currentPhase === 'phase1').length;
-
+  // --- Row Mappers ---
+  private static mapRowToCase(row: any): StoredCase {
     return {
-      totalCases,
-      followupRequired,
-      phase2Active,
-      casesClosed,
-      phase1Only,
+      caseId: row.case_id,
+      screeningSessionId: row.screening_session_id,
+      closedSettingId: row.closed_setting_id,
+      stateCode: row.state_code,
+      districtCode: row.district_code,
+      serialNumber: row.serial_number,
+      uniqueId: row.unique_id,
+      inmateName: row.inmate_name,
+      inmateType: row.inmate_type,
+      inmateTypeOther: row.inmate_type_other,
+      fatherHusbandName: row.father_husband_name,
+      dateOfBirth: row.date_of_birth ? row.date_of_birth.toISOString().split('T')[0] : undefined,
+      age: row.age,
+      sex: row.sex,
+      contactNumber: row.contact_number,
+      contactSkipReason: row.contact_skip_reason,
+      addressBlockHouse: row.address_block_house,
+      addressStreet: row.address_street,
+      addressCity: row.address_city,
+      addressCountry: row.address_country,
+      addressState: row.address_state,
+      addressDistrict: row.address_district,
+      addressDistrictOther: row.address_district_other,
+      addressPinCode: row.address_pin_code,
+      consentObtained: row.consent_obtained,
+      staffName: row.staff_name,
+      screeningDate: row.screening_date ? row.screening_date.toISOString().split('T')[0] : '',
+      xrayResult: row.xray_result,
+      symptoms10s: Array.isArray(row.symptoms_10s) ? row.symptoms_10s : [],
+      tbPastHistory: row.tb_past_history,
+      hivStatus: row.hiv_status,
+      artStatusAtReferral: row.art_status_at_referral,
+      artNumber: row.art_number,
+      followupRequired: row.followup_required,
+      lifecycleStatus: row.lifecycle_status,
+      currentPhase: row.current_phase,
+      recordVersion: row.record_version,
+      createdBy: row.created_by,
+      updatedBy: row.updated_by,
+      createdAt: row.created_at ? row.created_at.toISOString() : '',
+      updatedAt: row.updated_at ? row.updated_at.toISOString() : '',
+      remarks: row.remarks,
+      xrayMetadata: typeof row.xray_metadata === 'object' ? row.xray_metadata : undefined,
+    };
+  }
+
+  private static mapRowToFollowUp(row: any): StoredFollowUp {
+    return {
+      caseId: row.case_id,
+      referralDate: row.referral_date ? row.referral_date.toISOString().split('T')[0] : undefined,
+      referredFacility: row.referred_facility,
+      otherFacilityName: row.other_facility_name,
+      sputumSampleId: row.sputum_sample_id,
+      sputumCollectionDate: row.sputum_collection_date ? row.sputum_collection_date.toISOString().split('T')[0] : undefined,
+      testType: row.test_type,
+      testResult: row.test_result,
+      testResultDate: row.test_result_date ? row.test_result_date.toISOString().split('T')[0] : undefined,
+      tbDiagnosed: row.tb_diagnosed,
+      tbDiagnosisDate: row.tb_diagnosis_date ? row.tb_diagnosis_date.toISOString().split('T')[0] : undefined,
+      tbType: row.tb_type,
+      attStartDate: row.att_start_date ? row.att_start_date.toISOString().split('T')[0] : undefined,
+      treatmentRegimen: row.treatment_regimen,
+      attCompletionDate: row.att_completion_date ? row.att_completion_date.toISOString().split('T')[0] : undefined,
+      nikshayAbhaId: row.nikshay_abha_id,
+      nikshayRegistrationDate: row.nikshay_registration_date ? row.nikshay_registration_date.toISOString().split('T')[0] : undefined,
+      outcomeStatus: row.outcome_status,
+      outcomeDate: row.outcome_date ? row.outcome_date.toISOString().split('T')[0] : undefined,
+      outcomeDetails: row.outcome_details,
+      recordVersion: row.record_version,
+      updatedBy: row.updated_by,
+      updatedAt: row.updated_at ? row.updated_at.toISOString() : '',
+    };
+  }
+
+  private static mapRowToRevision(row: any): StoredRevision {
+    return {
+      id: row.id,
+      caseId: row.case_id,
+      revisionNumber: row.revision_number,
+      actorId: row.actor_id,
+      actorName: row.actor_name,
+      source: row.source,
+      editReason: row.edit_reason,
+      changedFields: typeof row.changed_fields === 'object' ? row.changed_fields : {},
+      createdAt: row.created_at ? row.created_at.toISOString() : '',
     };
   }
 }
+
+// Export ServerDatabase as an alias pointing to PersistentDatabase
+export const ServerDatabase = PersistentDatabase;

@@ -70,12 +70,12 @@ function ConfirmationContent() {
                   {synced ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
                       <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-                      Synced to Database
+                      Saved to server
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
                       <span className="w-2 h-2 rounded-full bg-amber-600" />
-                      Saved Locally (IndexedDB)
+                      Saved offline (IndexedDB)
                     </span>
                   )}
                 </div>

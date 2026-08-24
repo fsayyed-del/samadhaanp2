@@ -333,15 +333,19 @@ function ScreeningFormInner() {
               serverStatus: 'accepted',
               updatedAt: new Date().toISOString(),
             });
-            setSubmitStatus(isEditing ? 'Amended record saved securely and synced!' : 'Saved securely and synced with server database!');
+            setSubmitStatus('Saved to server');
           } else {
-            setSubmitStatus('Saved on this device (waiting to be sent to server).');
+            await db.submissionQueue.update(targetLocalId, {
+              status: 'failed_retryable',
+              updatedAt: new Date().toISOString(),
+            });
+            setSubmitStatus('Sync failed');
           }
         } catch {
-          setSubmitStatus('Saved on this device (offline mode).');
+          setSubmitStatus('Saved offline');
         }
       } else {
-        setSubmitStatus('Saved on this device (offline mode).');
+        setSubmitStatus('Saved offline');
       }
 
       const isFollowup =
@@ -365,7 +369,7 @@ function ScreeningFormInner() {
         router.push(confirmationUrl);
       }, 600);
     } catch (err: any) {
-      setSubmitStatus('Saved on this device. Will sync automatically when connection restores.');
+      setSubmitStatus('Saved offline');
       setTimeout(() => {
         router.push('/sync');
       }, 1000);

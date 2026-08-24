@@ -10,7 +10,7 @@ export async function POST(req: Request) {
     const caseReq = body.payload ? body : { payload: body, idempotencyKey: body.idempotencyKey || `case-${Date.now()}` };
     const payload = caseReq.payload || {};
 
-    const caseRecord = ServerDatabase.createCase(payload, {
+    const { caseRecord, isNew } = await ServerDatabase.createCase(payload, {
       caseId: caseReq.caseId || payload.caseId,
       idempotencyKey: caseReq.idempotencyKey,
       userId,
@@ -27,9 +27,10 @@ export async function POST(req: Request) {
         currentPhase: caseRecord.currentPhase,
         followupRequired: caseRecord.followupRequired,
         createdAt: caseRecord.createdAt,
-        message: 'Screening case recorded securely and queued for sync.',
+        isNew,
+        message: 'Screening case recorded securely and persisted in PostgreSQL database.',
       },
-      { status: 201 }
+      { status: isNew ? 201 : 200 }
     );
   } catch (error: any) {
     return NextResponse.json(
@@ -50,17 +51,17 @@ export async function GET(req: Request) {
     const state = searchParams.get('state');
     const district = searchParams.get('district');
     const phase = searchParams.get('phase');
-    const followupRequired = searchParams.get('followupRequired');
     const search = searchParams.get('search');
-    const queueType = searchParams.get('queueType');
+    const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : 50;
+    const offset = searchParams.get('offset') ? Number(searchParams.get('offset')) : 0;
 
-    const result = ServerDatabase.listCases({
+    const result = await ServerDatabase.listCases({
       stateCode: state || undefined,
       districtCode: district || undefined,
       phase: phase || undefined,
-      followupRequired: followupRequired !== null && followupRequired !== undefined ? followupRequired === 'true' : undefined,
       search: search || undefined,
-      queueType: queueType || undefined,
+      limit,
+      offset,
     });
 
     return NextResponse.json({
@@ -93,7 +94,7 @@ export async function GET(req: Request) {
       {
         statusCode: 500,
         error: 'Internal Server Error',
-        message: error?.message || 'Failed to list cases',
+        message: error?.message || 'Failed to list cases from PostgreSQL database',
       },
       { status: 500 }
     );
